@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Text, TextScaleContext } from '@/components/ui/text';
 import { Icon } from '@/components/ui/icon';
-import { SegmentedControl } from '@/components/ui/segmented-control';
+import { SegmentedControl, tabPanelProps } from '@/components/ui/segmented-control';
 import { VoiceSearch } from '@/components/voice-search';
 import { SubmissionRecovery } from '@/components/feedback';
 import { useApp } from '@/providers/app-provider';
@@ -136,12 +136,9 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
   );
   const stores = useMemo(() => {
     const findingNearby = position && !submitted;
-    const nearbyRegistered =
-      findingNearby
-        ? registered.filter(
-            (store) => store.location && distanceM(position, store.location) <= 5000,
-          )
-        : registered;
+    const nearbyRegistered = findingNearby
+      ? registered.filter((store) => store.location && distanceM(position, store.location) <= 5000)
+      : registered;
     const local = filterStores(nearbyRegistered, submitted, 'all');
     const merged = findingNearby ? [...places, ...local] : [...local, ...places];
     const seen = new Set<string>();
@@ -645,6 +642,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
                 onChange={(next) => void changeView(next)}
                 disabled={savingView}
                 label={t('매장 보기 방식')}
+                panelId="explore-panel"
                 options={[
                   { value: 'list', label: '글 지도', icon: ReceiptText },
                   { value: 'map', label: '그림 지도', icon: MapPin },
@@ -663,7 +661,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
                 )}
               </View>
             )}
-            <View className="min-h-0 flex-1">
+            <View className="min-h-0 flex-1" {...tabPanelProps('explore-panel', view)}>
               {view === 'map' && (
                 <View className="flex-1">
                   <StoreMap

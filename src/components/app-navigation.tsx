@@ -1,5 +1,5 @@
 import { Platform, View } from 'react-native';
-import { router, usePathname } from 'expo-router';
+import { Link, router, usePathname } from 'expo-router';
 import { Bookmark, House, ReceiptText, SlidersHorizontal } from 'lucide-react-native';
 import { Button } from './ui/button';
 import { LimitTextScale, Text } from './ui/text';
@@ -38,50 +38,60 @@ export function AppNavigation() {
         accessibilityLabel={t('주요 탐색')}
         className="flex-row gap-1 border-t border-border bg-card min-h-[76px] px-2 py-1"
       >
-        {tabs.map(({ href, label, icon }) => (
-          <Button
-            key={href}
-            variant={active === href ? 'secondary' : 'ghost'}
-            {...(web
-              ? {
-                  accessibilityRole: 'link' as const,
-                  'aria-current': active === href ? ('page' as const) : undefined,
-                }
-              : {
-                  accessibilityRole: 'tab' as const,
-                  accessibilityState: { selected: active === href },
-                })}
-            accessibilityLabel={label}
-            className={cn(
-              'relative min-h-[66px] min-w-0 flex-1 flex-col gap-1 rounded-[14px] border-0 px-0.5 py-1.5',
-              active === href && 'bg-secondary',
-            )}
-            onPress={() => {
-              const target = href === '/' ? home : href;
-              if (path !== target) router.navigate(target);
-            }}
-          >
-            {active === href && (
-              // A shape cue as well as colour, so high contrast still shows the current page.
-              <View
-                accessible={false}
-                aria-hidden
-                className="absolute top-0 h-1 w-10 rounded-full bg-primary"
-              />
-            )}
-            <Icon as={icon} size={24} className="text-primary" accessible={false} />
-            <Text
-              variant="small"
+        {tabs.map(({ href, label, icon }) => {
+          const target = href === '/' ? home : href;
+          const button = (
+            <Button
+              key={href}
+              variant={active === href ? 'secondary' : 'ghost'}
+              {...(web
+                ? {
+                    accessibilityRole: 'link' as const,
+                    'aria-current': active === href ? ('page' as const) : undefined,
+                  }
+                : {
+                    accessibilityRole: 'tab' as const,
+                    accessibilityState: { selected: active === href },
+                    onPress: () => {
+                      if (path !== target) router.navigate(target);
+                    },
+                  })}
+              accessibilityLabel={label}
               className={cn(
-                'text-center leading-4',
-                path.startsWith('/settings') ? 'text-xs' : 'text-sm',
-                active === href ? 'font-bold text-primary' : 'font-medium text-foreground',
+                'relative min-h-[66px] min-w-0 flex-1 flex-col gap-1 rounded-[14px] border-0 px-0.5 py-1.5',
+                active === href && 'bg-secondary',
               )}
             >
-              {label}
-            </Text>
-          </Button>
-        ))}
+              {active === href && (
+                // A shape cue as well as colour, so high contrast still shows the current page.
+                <View
+                  accessible={false}
+                  aria-hidden
+                  className="absolute top-0 h-1 w-10 rounded-full bg-primary"
+                />
+              )}
+              <Icon as={icon} size={24} className="text-primary" accessible={false} />
+              <Text
+                variant="small"
+                className={cn(
+                  'text-center leading-4',
+                  path.startsWith('/settings') ? 'text-xs' : 'text-sm',
+                  active === href ? 'font-bold text-primary' : 'font-medium text-foreground',
+                )}
+              >
+                {label}
+              </Text>
+            </Button>
+          );
+          // Web: a real link (<a href>), so it can also be opened in a new tab.
+          return web ? (
+            <Link key={href} href={target} asChild>
+              {button}
+            </Link>
+          ) : (
+            button
+          );
+        })}
       </View>
     </LimitTextScale>
   );

@@ -1,13 +1,22 @@
 import { fireEvent, render, renderHook, screen } from '@testing-library/react-native';
-import { Platform } from 'react-native';
+import { Platform, Text } from 'react-native';
 import { AppNavigation } from '@/components/app-navigation';
-import { SegmentedControl } from '@/components/ui/segmented-control';
+import { SegmentedControl, TabPanel } from '@/components/ui/segmented-control';
 import { documentTitle, useDocumentTitle } from '@/lib/document-title';
 
 jest.mock('@rn-primitives/slot', () => ({ Slot: jest.fn() }));
 jest.mock('expo-router', () => ({
   router: { navigate: jest.fn() },
   usePathname: () => '/orders',
+  // Link: hands its href to the child and navigates on press, like expo-router's.
+  Link: ({ href, children }: { href: string; children: React.ReactElement }) => {
+    const { cloneElement } = require('react');
+    return cloneElement(children, {
+      href,
+      onPress: () => require('expo-router').router.navigate(href),
+    });
+  },
+
   useFocusEffect: (effect: () => void | (() => void)) =>
     require('react').useEffect(effect, [effect]),
 }));
@@ -61,6 +70,8 @@ test('web bottom navigation is a landmark of links with the current page marked'
   const orders = screen.getByRole('link', { name: '주문내역' });
   expect(orders.props['aria-current']).toBe('page');
   expect(screen.getByRole('link', { name: '홈' }).props['aria-current']).toBeUndefined();
+  // Real links: each has its address (so it can open in a new tab too).
+  expect(screen.getByRole('link', { name: '북마크' }).props.href).toBe('/saved');
   await fireEvent.press(screen.getByRole('link', { name: '북마크' }));
   expect(require('expo-router').router.navigate).toHaveBeenCalledWith('/saved');
 });
@@ -87,4 +98,54 @@ test('each page names the browser tab after its own title', async () => {
   expect(page.title).toBe('장바구니 - 갈지도');
   await rerender({ title: '주문을 보냈어요' });
   expect(page.title).toBe('주문을 보냈어요 - 갈지도');
+});
+
+test('web tabs are one Tab stop, point at their panel, and the panel names the chosen tab', async () => {
+  onWeb();
+  const onChange = jest.fn();
+  await render(
+    <>
+      <SegmentedControl
+        tabs
+        value="places"
+        onChange={onChange}
+        label="저장한 항목 종류"
+        panelId="saved-panel"
+        options={[
+          { value: 'places', label: '매장' },
+          { value: 'menus', label: '메뉴' },
+        ]}
+      />
+      <TabPanel id="saved-panel" selected="places">
+        <Text>저장한 매장</Text>
+      </TabPanel>
+    </>,
+  );
+  const places = screen.getByRole('tab', { name: '매장' });
+  const menus = screen.getByRole('tab', { name: '메뉴' });
+  expect(places.props.tabIndex).toBe(0);
+  expect(menus.props.tabIndex).toBe(-1); // reached with the arrow keys instead
+  expect(places.props.id).toBe('saved-panel-tab-places');
+  expect(places.props['aria-controls']).toBe('saved-panel');
+  const panel = screen.getByText('저장한 매장').parent!;
+  expect(panel.props.role).toBe('tabpanel');
+  expect(panel.props.id).toBe('saved-panel');
+  expect(panel.props['aria-labelledby']).toBe('saved-panel-tab-places');
+});
+
+test('web radios are one Tab stop: only the chosen option', async () => {
+  onWeb();
+  await render(
+    <SegmentedControl
+      value="en"
+      onChange={jest.fn()}
+      label="언어 선택"
+      options={[
+        { value: 'ko', label: '한국어' },
+        { value: 'en', label: 'English' },
+      ]}
+    />,
+  );
+  expect(screen.getByRole('radio', { name: 'English' }).props.tabIndex).toBe(0);
+  expect(screen.getByRole('radio', { name: '한국어' }).props.tabIndex).toBe(-1);
 });

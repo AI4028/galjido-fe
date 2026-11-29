@@ -15,7 +15,7 @@ import { useTranslation } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
-import { SegmentedControl } from '@/components/ui/segmented-control';
+import { SegmentedControl, TabPanel } from '@/components/ui/segmented-control';
 import { Text } from '@/components/ui/text';
 
 export default function Saved() {
@@ -74,46 +74,49 @@ export default function Saved() {
         value={section}
         onChange={setSection}
         label="저장한 항목 종류"
+        panelId="saved-panel"
         options={[
           { value: 'places', label: '매장', icon: StoreIcon },
           { value: 'menus', label: '메뉴', icon: Coffee },
         ]}
       />
-      {section === 'menus' ? (
-        <SavedMenus />
-      ) : app.savedPlacesError ? (
-        <Card>
-          <CardContent className="gap-3">
-            <Text accessibilityRole="alert">{app.savedPlacesError}</Text>
-            <Button variant="outline" onPress={() => void app.reloadSavedPlaces()}>
-              <Text>다시 시도</Text>
-            </Button>
-          </CardContent>
-        </Card>
-      ) : !app.savedPlacesReady ? (
-        <Text accessibilityLiveRegion="polite">저장한 장소를 불러오는 중이에요.</Text>
-      ) : !app.savedPlaces.length ? (
-        <EmptyState
-          icon={Bookmark}
-          title="아직 저장한 매장이 없어요"
-          description="다시 방문할 매장의 북마크를 눌러보세요."
-        >
-          <NavLink href="/">매장 둘러보기</NavLink>
-        </EmptyState>
-      ) : (
-        <View className="gap-3">
-          {places.map((store) => (
-            <StoreCard
-              key={store.storeId}
-              store={store}
-              showDistance={false}
-              actions
-              onPress={() => setSelectedId(store.storeId)}
-            />
-          ))}
-          <NavLink href="/">다른 매장 둘러보기</NavLink>
-        </View>
-      )}
+      <TabPanel id="saved-panel" selected={section} className="gap-3">
+        {section === 'menus' ? (
+          <SavedMenus />
+        ) : app.savedPlacesError ? (
+          <Card>
+            <CardContent className="gap-3">
+              <Text accessibilityRole="alert">{app.savedPlacesError}</Text>
+              <Button variant="outline" onPress={() => void app.reloadSavedPlaces()}>
+                <Text>다시 시도</Text>
+              </Button>
+            </CardContent>
+          </Card>
+        ) : !app.savedPlacesReady ? (
+          <Text accessibilityLiveRegion="polite">저장한 장소를 불러오는 중이에요.</Text>
+        ) : !app.savedPlaces.length ? (
+          <EmptyState
+            icon={Bookmark}
+            title="아직 저장한 매장이 없어요"
+            description="다시 방문할 매장의 북마크를 눌러보세요."
+          >
+            <NavLink href="/">매장 둘러보기</NavLink>
+          </EmptyState>
+        ) : (
+          <View className="gap-3">
+            {places.map((store) => (
+              <StoreCard
+                key={store.storeId}
+                store={store}
+                showDistance={false}
+                actions
+                onPress={() => setSelectedId(store.storeId)}
+              />
+            ))}
+            <NavLink href="/">다른 매장 둘러보기</NavLink>
+          </View>
+        )}
+      </TabPanel>
     </Screen>
   );
 }
