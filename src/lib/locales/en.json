@@ -448,6 +448,8 @@
   "가격과 판매 상태 새로고침": "Refresh price and availability",
   "필수": "Required",
   "선택": "Optional",
+  "선택됨": "selected",
+  "선택 해제됨": "not selected",
   "· 최대": "· up to",
   ", 추가": ", extra",
   ", 품절": ", sold out",

@@ -113,10 +113,17 @@ function DialogContent({
   style,
   onOpenAutoFocus,
   onCloseAutoFocus,
+  linkDescription = true,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   portalHost?: string;
   presentation?: 'dialog' | 'sheet';
+  /**
+   * Web: false unlinks the description from the dialog (`aria-describedby`), so a
+   * long text such as a menu description is read once in order, after the title,
+   * not again each time a screen reader re-announces the dialog.
+   */
+  linkDescription?: boolean;
 }) {
   const { t } = useTranslation();
   const { width, height } = useWindowDimensions();
@@ -142,6 +149,8 @@ function DialogContent({
             if (Platform.OS === 'web' && document.activeElement instanceof HTMLElement)
               previouslyFocused.current = document.activeElement;
             onOpenAutoFocus?.(event);
+            if (Platform.OS === 'web' && !linkDescription && event.target instanceof HTMLElement)
+              event.target.removeAttribute('aria-describedby');
             if (Platform.OS === 'web' && !event.defaultPrevented) {
               const title = dialogTitle(event.target);
               if (title) {
