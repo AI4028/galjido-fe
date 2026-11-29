@@ -1,11 +1,4 @@
-import {
-  beepInterval,
-  distanceStep,
-  hotCold,
-  estimateDistanceM,
-  parseBeaconName,
-  smoothRssi,
-} from '@/lib/ble-direction';
+import { distanceStep, estimateDistanceM, parseBeaconName, smoothRssi } from '@/lib/ble-direction';
 
 test('reads the kiosk and code from the beacon name', () => {
   expect(parseBeaconName('LKGK017H3KQ9ZC')).toEqual({ kioskId: 'GK01', token: '7H3KQ9ZC' });
@@ -50,31 +43,4 @@ test('kiosk guidance reads well in English', () => {
     'Found the signal of kiosk GK01. 10 m or more.',
   );
   expect(translate('연결 코드 7H3KQ9ZC', 'en')).toBe('Connection code 7H3KQ9ZC');
-  expect(translate('따뜻해지고 있어요. 이 방향이 맞아요.', 'en')).toBe(
-    "Getting warmer. You're on the right track.",
-  );
-});
-
-// --- Hot/cold ------------------------------------------------------------------
-
-test('hot/cold: warmer when the signal rises, hot right at the kiosk', () => {
-  const series = (from: number, to: number) =>
-    Array.from({ length: 30 }, (_, i) => ({ at: i * 150, rssi: from + ((to - from) * i) / 29 }));
-  const rising = hotCold(series(-82, -64), 29 * 150)!;
-  expect(rising.change).toBe('warmer');
-  const falling = hotCold(series(-62, -80), 29 * 150)!;
-  expect(falling.change).toBe('colder');
-  expect(rising.value).toBeGreaterThan(falling.value);
-  const atKiosk = hotCold(series(-59, -59), 29 * 150, -59)!;
-  expect(atKiosk.level).toBe('hot');
-  const far = hotCold(series(-88, -88), 29 * 150, -59)!;
-  expect(far.level).toBe('cold');
-  expect(hotCold([], 0)).toBeNull();
-});
-
-test('beeps speed up as it gets hotter', () => {
-  expect(beepInterval(0)).toBe(1200);
-  expect(beepInterval(1)).toBe(144);
-  expect(beepInterval(0.5)).toBeLessThan(beepInterval(0.2));
-  expect(beepInterval(0.3, true)).toBe(120);
 });

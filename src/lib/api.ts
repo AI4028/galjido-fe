@@ -1,3 +1,4 @@
+import type { BoardLayout } from './ble-position';
 import type {
   Cart,
   CartItem,
@@ -205,9 +206,12 @@ export class Api {
     this.request<Session | null>('/kiosk/session', 'GET', undefined, key);
   kioskOrders = (key: string) => this.request<Order[]>('/kiosk/orders', 'GET', undefined, key);
   kioskInfo = (id: string) =>
-    this.request<{ kioskId: string; storeId: string; name: string }>(
+    this.request<{ kioskId: string; storeId: string; name: string; boards?: BoardLayout | null }>(
       `/kiosks/${encodeURIComponent(id)}`,
     );
+  /** Staff: save where the kiosk's three Bluetooth boards stand. */
+  saveBoards = (layout: BoardLayout, key: string) =>
+    this.request<BoardLayout>('/kiosk/boards', 'PUT', layout, key);
   setStatus = (id: string, status: OrderStatus, key: string) =>
     this.request<LiveEvent>(`/kiosk/orders/${id}/status`, 'POST', { status }, key);
   resolveHelp = (id: string, key: string) =>

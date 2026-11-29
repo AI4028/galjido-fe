@@ -162,3 +162,48 @@ export function movementBearing(
   if (path > maxDetour * moved) return null;
   return roomToCompass(roomBearing(first, last), forwardHeading);
 }
+
+/** Board layout as staff save it on the server (`PUT /kiosk/boards`). */
+export type BoardLayout = {
+  /** Metres between boards: kiosk–B, kiosk–C, B–C. */
+  ab: number;
+  ac: number;
+  bc: number;
+  /** Side of board C, standing at the kiosk and facing board B. */
+  cSide: 'left' | 'right';
+  /** Compass heading from the kiosk toward board B. */
+  forwardHeading: number;
+  /** Signal at 1 m for the kiosk board (a) and boards B and C. */
+  rssiAt1m: { a: number; b: number; c: number };
+};
+
+/**
+ * Board spots from the three distances between them. Kiosk (0, 0), B straight
+ * ahead at (0, ab), C from the law of cosines on the chosen side. Null when the
+ * distances can't form a triangle.
+ */
+export function spotsFromDistances(
+  ab: number,
+  ac: number,
+  bc: number,
+  side: 'left' | 'right',
+): Record<AnchorLetter, Spot> | null {
+  if (!(ab > 0 && ac > 0 && bc > 0)) return null;
+  const forward = (ab * ab + ac * ac - bc * bc) / (2 * ab);
+  const sideways = ac * ac - forward * forward;
+  if (sideways < 0) return null;
+  const x = Math.sqrt(sideways) * (side === 'left' ? -1 : 1);
+  return { B: { x: 0, y: ab }, C: { x, y: forward } };
+}
+
+/** The positioning setup from the server's layout, or null if it's unusable. */
+export function setupFromLayout(layout: BoardLayout | null | undefined): BoardSetup | null {
+  if (!layout) return null;
+  const spots = spotsFromDistances(layout.ab, layout.ac, layout.bc, layout.cSide);
+  if (!spots) return null;
+  return {
+    spots,
+    forwardHeading: layout.forwardHeading,
+    rssiAt1m: { A: layout.rssiAt1m.a, B: layout.rssiAt1m.b, C: layout.rssiAt1m.c },
+  };
+}

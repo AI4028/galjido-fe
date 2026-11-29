@@ -15,7 +15,7 @@ import { IconTile, SectionHeading, StatusBadge } from '@/components/brand';
 import { Icon } from '@/components/ui/icon';
 import * as Linking from 'expo-linking';
 import QRCode from 'react-native-qrcode-svg';
-import { Screen } from '@/components/screen';
+import { NavLink, Screen } from '@/components/screen';
 import { Text } from '@/components/ui/text';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -238,6 +238,7 @@ export default function Kiosk() {
               <Text>로그아웃 · 키 삭제</Text>
             </Button>
           </View>
+          <NavLink href="/kiosk-boards">블루투스 보드 설정 (키오스크 찾기 화살표)</NavLink>
           <View className="flex-row flex-wrap gap-5">
             <Card className="flex-1" style={{ flexBasis: 340 }}>
               <CardContent className="gap-4">
