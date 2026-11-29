@@ -23,6 +23,27 @@ Newest first, four lines, no stories:
 
 ---
 
+### 2026-11-29 · Jest reports a system font scale of 2
+
+- **Hit:** a large-text change to the search field failed 12 discovery tests with `Unable to find an element with placeholder: 매장 또는 메뉴 검색`.
+- **Why:** the React Native Jest preset mocks `useWindowDimensions().fontScale` as 2, so every `fontScale > 1` branch runs in tests.
+- **Fix:** base copy changes on the app's own `TextScaleContext`; keep `fontScale` for layout (wrapping) only.
+- **Rule:** when adding a `fontScale` branch, assume tests take it; check which UI text the existing tests look up.
+
+### 2026-11-29 · Find tab lists and radio groups by label in tests
+
+- **Hit:** `getByRole('tablist', { name: '매장 보기 방식' })` found nothing although the View had that role and label.
+- **Why:** Testing Library matches roles only on accessible elements, and the container View is not `accessible`.
+- **Fix:** `getByLabelText(...)` and check `props.accessibilityRole`; query the tabs themselves with `getByRole('tab')`.
+- **Rule:** query containers by label, controls by role.
+
+### 2026-11-29 · Prettier on an already unformatted file
+
+- **Hit:** `prettier --write` on `explore-screen.tsx` also rewrote an untouched block, adding unrelated lines to the diff.
+- **Why:** that file already failed `format:check` on `develop`.
+- **Fix:** reverted the unrelated hunk by hand.
+- **Rule:** run `prettier --check` on the base version first; if it already fails, format only the lines you changed.
+
 ### 2026-11-26 · Open checkout with the label for the current mode
 
 - **Hit:** The browser check could not find “주문 확인하기” in the demo cart.
