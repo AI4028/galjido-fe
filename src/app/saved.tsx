@@ -70,6 +70,7 @@ export default function Saved() {
       }
     >
       <SegmentedControl
+        tabs
         value={section}
         onChange={setSection}
         label="저장한 항목 종류"

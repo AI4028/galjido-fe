@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { brandColors, layout } from '@/lib/theme';
 import { useTranslation } from '@/lib/i18n';
 import { useScreenFocus } from '@/lib/use-screen-focus';
+import { appName, useDocumentTitle } from '@/lib/document-title';
 
 export function NavLink({
   href,
@@ -93,6 +94,7 @@ export function Screen({
   );
   const heading = useRef(null);
   useScreenFocus(heading);
+  useDocumentTitle(t(title), t(appName));
   return (
     <SafeAreaView className="flex-1 bg-card" edges={['top', 'left', 'right']}>
       <View className="flex-1 bg-background">

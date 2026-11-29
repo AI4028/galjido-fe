@@ -213,6 +213,8 @@ export function ItemOptionsSheet({
                   }}
                   accessible
                   accessibilityRole="header"
+                  // Under the sheet title (level 2).
+                  aria-level={3}
                   tabIndex={-1}
                 >
                   <View className="flex-row flex-wrap items-baseline gap-x-2">

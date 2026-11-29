@@ -15,6 +15,7 @@ export function SegmentedControl<T extends string>({
   compact = false,
   mapChoice = false,
   disabled = false,
+  tabs = false,
 }: {
   value: T;
   onChange: (value: T) => void;
@@ -24,13 +25,15 @@ export function SegmentedControl<T extends string>({
   compact?: boolean;
   mapChoice?: boolean;
   disabled?: boolean;
+  /** The choice switches the content below (tabs) rather than setting a preference (radios). */
+  tabs?: boolean;
 }) {
   const scale = useContext(TextScaleContext);
   const { fontScale } = useWindowDimensions();
   const stacked = mapChoice && (scale > 1 || fontScale > 1);
   return (
     <View
-      accessibilityRole="radiogroup"
+      accessibilityRole={tabs ? 'tablist' : 'radiogroup'}
       accessibilityLabel={label}
       className={cn(
         stacked ? 'flex-col' : 'flex-row',
@@ -50,9 +53,11 @@ export function SegmentedControl<T extends string>({
             mapChoice && value !== option.value && 'bg-card',
             stacked && 'min-h-[80px] w-full',
           )}
-          accessibilityRole="radio"
+          accessibilityRole={tabs ? 'tab' : 'radio'}
           accessibilityLabel={option.accessibilityLabel ?? option.label}
-          accessibilityState={{ checked: value === option.value }}
+          accessibilityState={
+            tabs ? { selected: value === option.value } : { checked: value === option.value }
+          }
           onPress={() => onChange(option.value)}
         >
           {option.icon && (
