@@ -66,6 +66,14 @@ jest.mock('expo-router', () => ({
   router: { push: jest.fn(), navigate: jest.fn() },
   usePathname: () => '/',
   useFocusEffect: jest.fn(),
+  // Link: hands its href to the child and navigates on press, like expo-router's.
+  Link: ({ href, children }: { href: string; children: React.ReactElement }) => {
+    const { cloneElement } = require('react');
+    return cloneElement(children, {
+      href,
+      onPress: () => require('expo-router').router.navigate(href),
+    });
+  },
 }));
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: require('react-native').View }));
 jest.mock('@/components/language-switch', () => ({ LanguageSwitch: () => null }));

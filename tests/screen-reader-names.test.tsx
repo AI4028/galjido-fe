@@ -8,6 +8,15 @@ jest.mock('@rn-primitives/slot', () => ({ Slot: jest.fn() }));
 jest.mock('expo-router', () => ({
   router: { navigate: jest.fn() },
   usePathname: () => '/orders',
+  // Link: hands its href to the child and navigates on press, like expo-router's.
+  Link: ({ href, children }: { href: string; children: React.ReactElement }) => {
+    const { cloneElement } = require('react');
+    return cloneElement(children, {
+      href,
+      onPress: () => require('expo-router').router.navigate(href),
+    });
+  },
+
   useFocusEffect: (effect: () => void | (() => void)) =>
     require('react').useEffect(effect, [effect]),
 }));
@@ -61,6 +70,8 @@ test('web bottom navigation is a landmark of links with the current page marked'
   const orders = screen.getByRole('link', { name: '주문내역' });
   expect(orders.props['aria-current']).toBe('page');
   expect(screen.getByRole('link', { name: '홈' }).props['aria-current']).toBeUndefined();
+  // Real links: each has its address (so it can open in a new tab too).
+  expect(screen.getByRole('link', { name: '북마크' }).props.href).toBe('/saved');
   await fireEvent.press(screen.getByRole('link', { name: '북마크' }));
   expect(require('expo-router').router.navigate).toHaveBeenCalledWith('/saved');
 });

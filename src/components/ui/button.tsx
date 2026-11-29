@@ -99,22 +99,29 @@ type ButtonProps = React.ComponentProps<typeof Pressable> &
   React.RefAttributes<typeof Pressable> &
   VariantProps<typeof buttonVariants>;
 
-function Button({ className, variant, size, ...props }: ButtonProps) {
+function Button({ className, variant, size, disabled, onPress, ...props }: ButtonProps) {
   const { t } = useTranslation();
+  // Web: a disabled button stays in the Tab order and is announced as unavailable
+  // (aria-disabled) instead of disappearing (disabled + tabindex=-1); it just does nothing.
+  const web = Platform.OS === 'web';
+  const unavailable = !!disabled;
   return (
     <TextClassContext.Provider value={buttonTextVariants({ variant, size })}>
       <Pressable
-        className={cn(props.disabled && 'opacity-50', buttonVariants({ variant, size }), className)}
+        className={cn(unavailable && 'opacity-50', buttonVariants({ variant, size }), className)}
         role={props.accessibilityRole ? undefined : 'button'}
-        {...(Platform.OS === 'web'
+        {...(web
           ? {
               'aria-checked': props.accessibilityState?.checked,
               'aria-selected': props.accessibilityState?.selected,
               'aria-expanded': props.accessibilityState?.expanded,
               'aria-busy': props.accessibilityState?.busy,
+              'aria-disabled': unavailable || undefined,
             }
           : {})}
         {...props}
+        disabled={web ? false : disabled}
+        onPress={web && unavailable ? undefined : onPress}
         accessibilityLabel={props.accessibilityLabel ? t(props.accessibilityLabel) : undefined}
         accessibilityHint={props.accessibilityHint ? t(props.accessibilityHint) : undefined}
       />
