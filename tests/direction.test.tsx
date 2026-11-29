@@ -151,17 +151,15 @@ beforeEach(() => {
   mockApp.api.walkRoute.mockReset();
 });
 
-test('without a walking route, falls back to a straight-line arrow and announces it', async () => {
+test('without a walking route, falls back to a straight-line direction, no compass needed', async () => {
   mockApp.api.walkRoute.mockRejectedValue(new Error('offline'));
   await render(<Direction />);
   await waitFor(() => expect(screen.getByText('100m')).toBeTruthy());
-  expect(screen.getByText('오른쪽 · 3시 방향')).toBeTruthy();
-  // Decorative and hidden from screen readers; the words above carry the meaning.
-  const arrow = screen.getByTestId('direction-arrow', { includeHiddenElements: true });
-  expect(StyleSheet.flatten(arrow.props.style).transform).toEqual([{ rotate: '90deg' }]);
-  expect(mockApp.announce).toHaveBeenCalledWith(
-    '매장은 오른쪽, 3시 방향으로 약 100m 떨어져 있어요.',
-  );
+  // Compass directions (north, north-east…), not the phone's compass: no arrow, no compass button.
+  expect(screen.getByText('북쪽 방향')).toBeTruthy();
+  expect(screen.queryByTestId('direction-arrow', { includeHiddenElements: true })).toBeNull();
+  expect(screen.queryByText('나침반 허용하고 화살표 보기')).toBeNull();
+  expect(mockApp.announce).toHaveBeenCalledWith('매장은 북쪽으로 약 100m 떨어져 있어요.');
 });
 
 test('walks the route turn by turn: current step, what comes next, and announcements', async () => {
@@ -273,7 +271,7 @@ test('guidance stops and its banner clears when another tab is opened', async ()
   mockApp.api.walkRoute.mockRejectedValue(new Error('offline'));
   await render(<Direction />);
   await waitFor(() => expect(screen.getByText('100m')).toBeTruthy());
-  const said = '매장은 오른쪽, 3시 방향으로 약 100m 떨어져 있어요.';
+  const said = '매장은 북쪽으로 약 100m 떨어져 있어요.';
   expect(mockApp.announce).toHaveBeenCalledWith(said);
   const watch = await Location.watchPositionAsync.mock.results.at(-1).value;
 

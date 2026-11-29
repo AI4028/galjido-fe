@@ -518,8 +518,6 @@
   "도착": "Here",
   "매장 근처예요": "You're near the venue",
   "매장 근처에 도착했어요. 입구는 매장 안내나 직원에게 확인해 주세요.": "You're near the venue. Check the entrance in the venue guide or ask staff.",
-  "나침반 허용하고 화살표 보기": "Allow compass to show the arrow",
-  "이 기기에서는 나침반을 쓸 수 없어 화살표 대신 방위로 안내해요.": "This device has no compass, so we show the compass direction instead of an arrow.",
   "지금 방향 듣기": "Hear the direction now",
   "휴대폰을 몸 앞에 수평으로 들고 천천히 돌려 보세요. 화살표가 매장 쪽을 가리켜요. 차도와 계단에 주의하고, 입구는 매장 안내나 직원에게 확인해 주세요.": "Hold the phone flat in front of you and turn slowly; the arrow points toward the venue. Watch for roads and stairs, and check the entrance in the venue guide or with staff.",
   "매장 방향 보기 (화살표·거리)": "Show direction (arrow and distance)",

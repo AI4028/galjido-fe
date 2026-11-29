@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { ArrowUp, Compass, List, MapPin, Volume2 } from 'lucide-react-native';
+import { List, MapPin, Volume2 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { Problem } from '@/components/feedback';
@@ -68,6 +68,7 @@ export default function Direction() {
   const [error, setError] = useState('');
   const [fix, setFix] = useState<Fix | null>(null);
   const [locationState, setLocationState] = useState<LocationState>('asking');
+  // The compass is for the Bluetooth kiosk finder only; GPS guidance doesn't use it.
   const { heading, status: compassStatus, request: allowCompass } = useHeading(!!storeId);
   const [route, setRoute] = useState<WalkRoute | null>(null);
   const [routeState, setRouteState] = useState<RouteState>('waiting');
@@ -233,7 +234,7 @@ export default function Direction() {
   const upcoming = route && progress ? route.steps.slice(progress.step + 1) : [];
   const straight =
     routeState === 'unavailable' && fix && venue
-      ? guidance(fix, venue, heading, fix.accuracy)
+      ? guidance(fix, venue, null, fix.accuracy) // GPS uses compass directions, not the phone's compass
       : null;
 
   // One voice at a time: the kiosk finder speaks once its signal is heard.
@@ -358,40 +359,16 @@ export default function Direction() {
                   accessible={false}
                   importantForAccessibility="no-hide-descendants"
                 >
-                  {heading != null ? (
-                    <View
-                      testID="direction-arrow"
-                      style={{ transform: [{ rotate: `${straight.relative ?? 0}deg` }] }}
-                    >
-                      <Icon as={ArrowUp} size={96} className="text-primary" />
-                    </View>
-                  ) : (
-                    <Icon as={Compass} size={72} className="text-primary" />
-                  )}
+                  <Icon as={MapPin} size={72} className="text-primary" />
                 </View>
                 <Text className="text-4xl font-bold">{straight.distance}</Text>
-                <Text className="text-center text-xl font-semibold">
-                  {straight.side
-                    ? `${straight.side} · ${straight.clock}시 방향`
-                    : `${straight.compass} 방향`}
-                </Text>
+                <Text className="text-center text-xl font-semibold">{`${straight.compass} 방향`}</Text>
                 {fix?.accuracy != null && fix.accuracy > 25 && (
                   <Text variant="muted" className="text-center">
                     위치 정확도가 낮아요 (약 {Math.round(fix.accuracy)}m). 건물 밖에서 더 정확해요.
                   </Text>
                 )}
               </View>
-              {compassStatus === 'needs-permission' && (
-                <Button variant="outline" onPress={() => void allowCompass()}>
-                  <Icon as={Compass} size={19} className="text-primary" accessible={false} />
-                  <Text>나침반 허용하고 화살표 보기</Text>
-                </Button>
-              )}
-              {compassStatus === 'unavailable' && (
-                <Text variant="muted">
-                  이 기기에서는 나침반을 쓸 수 없어 화살표 대신 방위로 안내해요.
-                </Text>
-              )}
             </>
           )}
           {!arrived && !!spokenNow && (
