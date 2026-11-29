@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Platform, Pressable } from 'react-native';
 import { useTranslation } from '@/lib/i18n';
+import { useWebHint } from './web-hint';
 
 const buttonVariants = cva(
   cn(
@@ -99,8 +100,10 @@ type ButtonProps = React.ComponentProps<typeof Pressable> &
   React.RefAttributes<typeof Pressable> &
   VariantProps<typeof buttonVariants>;
 
-function Button({ className, variant, size, ...props }: ButtonProps) {
+function Button({ className, variant, size, children, ...props }: ButtonProps) {
   const { t } = useTranslation();
+  const hint = props.accessibilityHint ? t(props.accessibilityHint) : undefined;
+  const webHint = useWebHint(hint);
   return (
     <TextClassContext.Provider value={buttonTextVariants({ variant, size })}>
       <Pressable
@@ -114,10 +117,22 @@ function Button({ className, variant, size, ...props }: ButtonProps) {
               'aria-busy': props.accessibilityState?.busy,
             }
           : {})}
+        {...webHint.props}
         {...props}
         accessibilityLabel={props.accessibilityLabel ? t(props.accessibilityLabel) : undefined}
-        accessibilityHint={props.accessibilityHint ? t(props.accessibilityHint) : undefined}
-      />
+        accessibilityHint={hint}
+      >
+        {webHint.element
+          ? typeof children === 'function'
+            ? (state) => (
+                <>
+                  {children(state)}
+                  {webHint.element}
+                </>
+              )
+            : [children, webHint.element]
+          : children}
+      </Pressable>
     </TextClassContext.Provider>
   );
 }

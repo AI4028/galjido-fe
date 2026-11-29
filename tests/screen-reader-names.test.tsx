@@ -88,3 +88,17 @@ test('each page names the browser tab after its own title', async () => {
   await rerender({ title: '주문을 보냈어요' });
   expect(page.title).toBe('주문을 보냈어요 - 갈지도');
 });
+
+test('on web, a hint reaches screen readers as the description', async () => {
+  onWeb();
+  const { Button } = jest.requireActual('@/components/ui/button');
+  const { Text } = jest.requireActual('react-native');
+  await render(
+    <Button accessibilityLabel="검색 열기" accessibilityHint="검색어 입력 창을 열어요.">
+      <Text>검색</Text>
+    </Button>,
+  );
+  const button = screen.getByRole('button', { name: '검색 열기' });
+  const hint = screen.getByText('검색어 입력 창을 열어요.', { includeHiddenElements: true });
+  expect(button.props['aria-describedby']).toBe(hint.props.nativeID);
+});

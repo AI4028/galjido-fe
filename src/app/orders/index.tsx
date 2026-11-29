@@ -21,7 +21,7 @@ function HistoryCard({
   order: Order;
   loadStore: (storeId?: string, kioskId?: string | null) => Promise<Store | undefined>;
 }) {
-  const { language } = useTranslation();
+  const { t, language } = useTranslation();
   const [store, setStore] = useState<Store>();
   const { kioskId, storeId } = order;
   useEffect(() => {
@@ -58,7 +58,21 @@ function HistoryCard({
           {when && <Text variant="muted">{when}</Text>}
         </View>
         <View className="flex-row flex-wrap items-baseline justify-between gap-2">
-          <Text translate={false} className="shrink">
+          <Text
+            translate={false}
+            className="shrink"
+            // "× 2" is read as "times two"; say the count with its unit instead.
+            accessibilityLabel={
+              order.lines?.length
+                ? order.lines
+                    .map(
+                      (line) =>
+                        `${(language === 'en' && line.nameEn) || line.name} ${t(`${line.qty}개`)}`,
+                    )
+                    .join(', ')
+                : undefined
+            }
+          >
             {order.lines?.length
               ? order.lines
                   .map((line) => `${(language === 'en' && line.nameEn) || line.name} × ${line.qty}`)

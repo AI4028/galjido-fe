@@ -324,7 +324,7 @@ test('failed search shows one recovery state without a misleading zero count', a
   await fireEvent.press(screen.getByLabelText('검색 실행'));
   await screen.findByText('장소를 불러오지 못했어요');
   expect(screen.queryByText('주문 연결 불가')).toBeNull();
-  expect(screen.queryByText('0 개의 장소')).toBeNull();
+  expect(screen.queryByText('장소 0곳')).toBeNull();
   expect(screen.queryByText('서버 연결 설정')).toBeNull();
   await fireEvent.press(screen.getByText('장소 검색 다시 시도'));
   await waitFor(() => expect(screen.queryByText('장소를 불러오지 못했어요')).toBeNull());
@@ -447,7 +447,7 @@ test('map search failures stay visible and recover without switching to a list',
   await fireEvent.press(screen.getByLabelText('검색 실행'));
   await screen.findByText('장소를 불러오지 못했어요');
   expect(screen.getByTestId('store-map')).toBeTruthy();
-  expect(screen.queryByText('0 개의 장소')).toBeNull();
+  expect(screen.queryByText('장소 0곳')).toBeNull();
   await fireEvent.press(screen.getByText('장소 검색 다시 시도'));
   await waitFor(() => expect(screen.queryByText('장소를 불러오지 못했어요')).toBeNull());
   expect(screen.getByTestId('store-map')).toBeTruthy();
