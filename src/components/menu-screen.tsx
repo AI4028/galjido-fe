@@ -13,6 +13,7 @@ import { Text } from './ui/text';
 import { errorMessage } from '@/lib/api';
 import { money } from '@/lib/cart';
 import { useTranslation } from '@/lib/i18n';
+import type { Store } from '@/lib/types';
 import { useSavedMenus } from '@/lib/use-saved-menus';
 import { voiceSelection } from '@/lib/voice';
 import { useApp } from '@/providers/app-provider';
@@ -29,9 +30,9 @@ export function MenuScreen({
   const app = useApp();
   const { language, t } = useTranslation();
   const savedMenus = useSavedMenus(app.api.base);
-  const id = storeId || app.connection?.storeId;
-  const pairedSessionId =
-    app.connection?.kioskId && app.connection.storeId === id ? app.connection.sessionId : undefined;
+  const id = storeId || app.store?.storeId;
+  const connectedStoreId = app.connection?.storeId;
+  const [preview, setPreview] = useState<{ base: string; store: Store } | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(!!id);
   const [revision, setRevision] = useState(0);
@@ -44,14 +45,18 @@ export function MenuScreen({
   useEffect(() => setCategory(null), [id]);
   useEffect(() => {
     let active = true;
-    if (!id || !pairedSessionId) {
+    if (!id) {
       setLoading(false);
       return;
     }
     setLoading(true);
     setError('');
-    void app
-      .selectStore(id)
+    const request =
+      connectedStoreId && connectedStoreId !== id ? app.api.store(id) : app.selectStore(id);
+    void request
+      .then((store) => {
+        if (active) setPreview({ base: app.api.base, store });
+      })
       .catch((reason) => {
         if (active) setError(errorMessage(reason));
       })
@@ -61,10 +66,15 @@ export function MenuScreen({
     return () => {
       active = false;
     };
-  }, [id, pairedSessionId, app.api, revision]);
+  }, [id, connectedStoreId, app.api, revision]);
 
-  const store = pairedSessionId && app.store?.storeId === id ? app.store : null;
+  const previewStore = preview?.base === app.api.base ? preview.store : null;
+  const store =
+    app.store?.storeId === id ? app.store : previewStore?.storeId === id ? previewStore : null;
   const storeName = store && (language === 'en' ? store.nameEn || store.name : store.name);
+  const cartStoreName =
+    app.store && (language === 'en' ? app.store.nameEn || app.store.name : app.store.name);
+  const differentCartStore = !!connectedStoreId && !!store && connectedStoreId !== store.storeId;
   const menu = store?.menu ?? [];
   const categories = [...new Set(menu.map((item) => item.category))];
   const activeCategory = category && categories.includes(category) ? category : categories[0];
@@ -75,25 +85,6 @@ export function MenuScreen({
   function closeSheet() {
     setSelected(null);
     if (initialItemId) router.replace({ pathname: '/menu', params: { storeId } });
-  }
-
-  if (!pairedSessionId) {
-    return (
-      <Screen
-        title="키오스크에 연결해 주세요"
-        subtitle="연결하면 매장 메뉴를 보고 주문할 수 있어요."
-        voice={false}
-      >
-        <SubmissionRecovery />
-        <NavLink
-          href={{ pathname: '/connect', params: { storeId: id, itemId: initialItemId } }}
-          variant="default"
-        >
-          키오스크 연결
-        </NavLink>
-        <NavLink href="/">매장 둘러보기</NavLink>
-      </Screen>
-    );
   }
 
   return (
@@ -130,7 +121,11 @@ export function MenuScreen({
                     <Text className="font-bold text-primary-foreground">{qty}</Text>
                   </View>
                   <Text translate={false} className="shrink text-left">
-                    {qty ? t('장바구니 보기') : t('장바구니 비어 있음')}
+                    {qty
+                      ? differentCartStore && cartStoreName
+                        ? `${cartStoreName} · ${t('장바구니 보기')}`
+                        : t('장바구니 보기')
+                      : t('장바구니 비어 있음')}
                   </Text>
                 </View>
                 <Text className="text-lg font-extrabold text-foreground">
