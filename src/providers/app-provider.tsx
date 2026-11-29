@@ -655,8 +655,11 @@ function useAppState(path: string) {
         }
         throw error;
       }
+      announce(
+        `주문 ${placed.orderNumber}번을 전송했습니다. 매장 접수를 기다려 주세요.`,
+        cartScope,
+      );
       await rememberOrder(placed);
-      announce(`주문 ${placed.orderNumber}번을 전송했습니다. 매장 접수를 기다려 주세요.`);
       return placed;
     });
   }
