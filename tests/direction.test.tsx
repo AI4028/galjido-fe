@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import {
   bearingDeg,
@@ -191,4 +191,60 @@ test('walks the route turn by turn: current step, what comes next, and announcem
   expect(mockApp.announce).toHaveBeenLastCalledWith(
     '매장 근처에 도착했어요. 입구는 매장 안내나 직원에게 확인해 주세요.',
   );
+});
+
+test('a failed route request keeps the arrow, then retries and switches to turn by turn', async () => {
+  jest.useFakeTimers();
+  try {
+    const route = {
+      status: 'ok',
+      distanceM: 100,
+      durationS: 80,
+      source: { name: '길동무', url: 'https://gildongmu.dodoplanet.space', license: 'MIT' },
+      steps: [
+        {
+          instruction: 'Walk 100m',
+          turn: null,
+          action: null,
+          distanceM: 100,
+          path: [
+            { lat: 35.2272, lng: 126.8433 },
+            { lat: 35.2281, lng: 126.8433 },
+          ],
+        },
+      ],
+    };
+    // e.g. 429 from the shared per-minute limit, then the route.
+    mockApp.api.walkRoute.mockRejectedValueOnce(new Error('busy')).mockResolvedValue(route);
+    await render(<Direction />);
+    await waitFor(() => expect(screen.getByText('100m')).toBeTruthy());
+    expect(screen.getByText('잠시 후 걷는 경로를 다시 불러올게요.')).toBeTruthy();
+    expect(mockApp.api.walkRoute).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      jest.advanceTimersByTime(10000);
+    });
+    await waitFor(() => expect(screen.getByText('앞으로 100m 이동하세요.')).toBeTruthy());
+    expect(mockApp.api.walkRoute).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('direction-arrow', { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByText('잠시 후 걷는 경로를 다시 불러올게요.')).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('a definite answer is not retried', async () => {
+  jest.useFakeTimers();
+  try {
+    mockApp.api.walkRoute.mockResolvedValue({ status: 'no-route', steps: [], source: {} });
+    await render(<Direction />);
+    await waitFor(() => expect(screen.getByText('100m')).toBeTruthy());
+    expect(screen.queryByText('잠시 후 걷는 경로를 다시 불러올게요.')).toBeNull();
+    await act(async () => {
+      jest.advanceTimersByTime(80000);
+    });
+    expect(mockApp.api.walkRoute).toHaveBeenCalledTimes(1);
+  } finally {
+    jest.useRealTimers();
+  }
 });

@@ -29,6 +29,12 @@ type RouteState = 'waiting' | 'loading' | 'ready' | 'unavailable';
 const ANNOUNCE_EVERY_MS = 6000;
 /** Ask for a new route at most this often after leaving the line. */
 const REROUTE_EVERY_MS = 20000;
+/**
+ * A failed route request (timeout, or our or 길동무's per-minute limit, which all
+ * users share upstream) is tried again after these delays. Meanwhile the
+ * straight-line arrow guides; a definite "no route" is not retried.
+ */
+const ROUTE_RETRY_MS = [10000, 20000, 40000];
 const ARRIVED = '매장 근처에 도착했어요. 입구는 매장 안내나 직원에게 확인해 주세요.';
 
 /**
@@ -66,6 +72,9 @@ export default function Direction() {
   const [route, setRoute] = useState<WalkRoute | null>(null);
   const [routeState, setRouteState] = useState<RouteState>('waiting');
   const [routeFrom, setRouteFrom] = useState<Position | null>(null);
+  const [routeAttempt, setRouteAttempt] = useState(0);
+  const [routeRetrying, setRouteRetrying] = useState(false);
+  const routeRetries = useRef(0);
   const [manualArrival, setManualArrival] = useState(false);
   const [bleHeard, setBleHeard] = useState(false);
   const lastSpoken = useRef({ key: '', at: 0 });
@@ -135,16 +144,25 @@ export default function Direction() {
     if (fix && venue && !routeFrom) setRouteFrom({ lat: fix.lat, lng: fix.lng });
   }, [fix, venue, routeFrom]);
 
+  // A new start, venue or language gets the full set of retries again.
+  useEffect(() => {
+    routeRetries.current = 0;
+  }, [routeFrom, venue, language]);
+
   useEffect(() => {
     if (!routeFrom || !venue) return;
     let active = true;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     lastRouteAt.current = Date.now();
-    // While re-routing, the old route stays on screen.
-    setRouteState((current) => (current === 'ready' ? current : 'loading'));
+    // While re-routing or retrying, the old route or the arrow stays on screen.
+    setRouteState((current) =>
+      current === 'ready' || current === 'unavailable' ? current : 'loading',
+    );
     Promise.resolve()
       .then(() => app.api.walkRoute(routeFrom, venue, language))
       .then((next) => {
         if (!active) return;
+        setRouteRetrying(false);
         if (next.status === 'ok' && next.steps.length) {
           stepFloor.current = 0;
           offRoute.current = 0;
@@ -156,12 +174,19 @@ export default function Direction() {
         }
       })
       .catch(() => {
-        if (active) setRouteState((current) => (current === 'ready' ? current : 'unavailable'));
+        if (!active) return;
+        setRouteState((current) => (current === 'ready' ? current : 'unavailable'));
+        const delay = ROUTE_RETRY_MS[routeRetries.current];
+        setRouteRetrying(delay !== undefined);
+        if (delay === undefined) return;
+        routeRetries.current++;
+        retry = setTimeout(() => setRouteAttempt((attempt) => attempt + 1), delay);
       });
     return () => {
       active = false;
+      if (retry !== undefined) clearTimeout(retry);
     };
-  }, [routeFrom, venue, language, app.api]);
+  }, [routeFrom, venue, language, app.api, routeAttempt]);
 
   const progress = route && fix ? routeProgress(route.steps, fix, stepFloor.current) : null;
   useEffect(() => {
@@ -302,6 +327,7 @@ export default function Direction() {
                 걷는 경로를 불러오지 못해 매장까지의 직선 방향으로 안내해요. 실제 길과 다를 수
                 있어요.
               </Text>
+              {routeRetrying && <Text variant="muted">잠시 후 걷는 경로를 다시 불러올게요.</Text>}
               <View className="items-center gap-2 rounded-3xl bg-card p-6">
                 <Text translate={false} variant="h3" className="text-center">
                   {displayName}
