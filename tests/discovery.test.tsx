@@ -332,9 +332,11 @@ test('failed search shows one recovery state without a misleading zero count', a
 
 test('home keeps four labelled destinations and search expands only when requested', async () => {
   await render(<Discovery />);
-  expect(screen.getAllByRole('tab')).toHaveLength(4);
+  expect(screen.getAllByRole('tab', { name: /^(홈|주문내역|북마크|이용설정)$/ })).toHaveLength(4);
   expect(screen.queryByTestId('store-map')).toBeNull();
-  expect(screen.getByLabelText('매장 보기 방식')).toBeTruthy();
+  // List and map switch what is shown below, so they are tabs in their own tab list.
+  expect(screen.getByLabelText('매장 보기 방식').props.accessibilityRole).toBe('tablist');
+  expect(screen.getByRole('tab', { name: '글 지도' }).props.accessibilityState.selected).toBe(true);
   expect(screen.getByRole('tab', { name: '홈' }).props.accessibilityState.selected).toBe(true);
   expect(screen.queryByLabelText('접근성 조건')).toBeNull();
   expect(screen.queryByPlaceholderText('매장 또는 메뉴 검색')).toBeNull();
@@ -376,7 +378,8 @@ test('text map opens a registered venue directly and switching views keeps the s
   await fireEvent.press(screen.getByRole('button', { name: '매장 또는 메뉴 검색' }));
   await fireEvent.changeText(screen.getByPlaceholderText('매장 또는 메뉴 검색'), '성수');
   await fireEvent.press(screen.getByLabelText('검색 실행'));
-  await fireEvent.press(screen.getByRole('button', { name: '매장 또는 메뉴 검색' }));
+  // The closed field names the current search as well as what it is for.
+  await fireEvent.press(screen.getByRole('button', { name: '매장 또는 메뉴 검색, 성수' }));
   expect(screen.queryByLabelText('두 번째 카페 매장 정보 보기')).toBeNull();
   expect(screen.getByDisplayValue('성수')).toBeTruthy();
   expect(screen.getByLabelText('첫 번째 카페 매장 정보 보기')).toBeTruthy();
@@ -385,13 +388,13 @@ test('text map opens a registered venue directly and switching views keeps the s
   await fireEvent.press(screen.getByLabelText('검색 닫기'));
   await fireEvent.press(screen.getByLabelText('첫 번째 카페 매장 정보 보기'));
   expect(router.push).toHaveBeenCalledWith({ pathname: '/store', params: { storeId: 'one' } });
-  await fireEvent.press(screen.getByRole('radio', { name: '그림 지도' }));
+  await fireEvent.press(screen.getByRole('tab', { name: '그림 지도' }));
   expect(mockUpdateSettings).toHaveBeenCalledWith({ exploreMode: 'map' });
   expect(screen.getByTestId('store-map')).toBeTruthy();
   expect(screen.queryByText('매장 정보 · 메뉴')).toBeNull();
   expect(screen.getByLabelText('첫 번째 카페 지도 핀')).toBeTruthy();
   expect(screen.queryByLabelText('두 번째 카페 지도 핀')).toBeNull();
-  await fireEvent.press(screen.getByRole('radio', { name: '글 지도' }));
+  await fireEvent.press(screen.getByRole('tab', { name: '글 지도' }));
   expect(screen.queryByTestId('store-map')).toBeNull();
   expect(screen.queryByText('매장 정보 · 메뉴')).toBeNull();
 });
@@ -413,7 +416,7 @@ test('map search and nearby stay on the visual map for the submitted query', asy
     generalSearch: 'available',
   });
   await render(<MapExplore />);
-  expect(screen.getByRole('radio', { name: '그림 지도' }).props.accessibilityState.checked).toBe(
+  expect(screen.getByRole('tab', { name: '그림 지도' }).props.accessibilityState.selected).toBe(
     true,
   );
   expect(screen.queryByLabelText('접근성 조건')).toBeNull();
@@ -559,7 +562,7 @@ test('late search responses cannot replace a newer destination', async () => {
   await fireEvent.press(screen.getByRole('button', { name: '매장 또는 메뉴 검색' }));
   await fireEvent.changeText(screen.getByPlaceholderText('매장 또는 메뉴 검색'), 'old');
   await fireEvent.press(screen.getByLabelText('검색 실행'));
-  await fireEvent.press(screen.getByRole('button', { name: '매장 또는 메뉴 검색' }));
+  await fireEvent.press(screen.getByRole('button', { name: '매장 또는 메뉴 검색, old' }));
   await fireEvent.changeText(screen.getByPlaceholderText('매장 또는 메뉴 검색'), 'new');
   await fireEvent.press(screen.getByLabelText('검색 실행'));
   await screen.findByLabelText('New destination 매장 정보 보기');

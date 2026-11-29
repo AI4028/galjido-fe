@@ -221,6 +221,9 @@ export function ItemOptionsSheet({
                   }}
                   accessible
                   accessibilityRole="header"
+                  // Under the sheet title (level 2).
+                  aria-level={3}
+                  
                   accessibilityLabel={
                     invalid ? t(`${group.name} 옵션을 선택해 주세요.`) : undefined
                   }

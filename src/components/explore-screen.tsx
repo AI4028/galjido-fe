@@ -1,5 +1,5 @@
 import { AppNavigation } from '@/components/app-navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Linking, Platform, ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
@@ -11,7 +11,7 @@ import { PlacePreview } from '@/components/place-preview';
 import { StoreCard } from '@/components/store-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Text } from '@/components/ui/text';
+import { Text, TextScaleContext } from '@/components/ui/text';
 import { Icon } from '@/components/ui/icon';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { VoiceSearch } from '@/components/voice-search';
@@ -25,7 +25,9 @@ import { displayPlace } from '@/lib/place-search';
 import { useTranslation } from '@/lib/i18n';
 import { errorMessage } from '@/lib/api';
 import { layout } from '@/lib/theme';
+import { cn } from '@/lib/utils';
 import { useScreenFocus } from '@/lib/use-screen-focus';
+import { appName, useDocumentTitle } from '@/lib/document-title';
 
 type Presentation = 'list' | 'map';
 
@@ -38,10 +40,16 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
   const mic = useRef<{ start: () => void }>(null);
   const heading = useRef(null);
   useScreenFocus(heading);
+  useDocumentTitle(t('매장 찾기'), t(appName));
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [panelTop, setPanelTop] = useState(64);
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
+  // At large text the search row cannot fit the full placeholder beside its four
+  // buttons: the field gets its own line, and at the app's own large sizes (where
+  // "검색" was cut off) a shorter placeholder.
+  const appTextScale = useContext(TextScaleContext);
+  const largeText = appTextScale * fontScale > 1.3;
   const [submitted, setSubmitted] = useState('');
   const [placeStatus, setPlaceStatus] = useState<PlaceSearchResult | null>(null);
   const [placeLoading, setPlaceLoading] = useState(false);
@@ -499,7 +507,12 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
               onLayout={({ nativeEvent: { layout } }) => setPanelTop(layout.y + layout.height)}
             >
               {searchOpen ? (
-                <View className="min-h-[56px] flex-row items-center gap-1 rounded-[14px] border border-search-border bg-card px-2 web:focus-within:ring-2 web:focus-within:ring-ring">
+                <View
+                  className={cn(
+                    'min-h-[56px] flex-row items-center gap-1 rounded-[14px] border border-search-border bg-card px-2 web:focus-within:ring-2 web:focus-within:ring-ring',
+                    largeText && 'flex-wrap py-1',
+                  )}
+                >
                   <Button
                     variant="secondary"
                     size="icon"
@@ -514,13 +527,21 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
                       accessible={false}
                     />
                   </Button>
-                  <View className="min-w-0 flex-1 flex-row items-center">
+                  <View
+                    className={cn(
+                      'min-w-0 flex-1 flex-row items-center',
+                      largeText && 'order-first basis-full',
+                    )}
+                  >
                     <Input
                       autoFocus
                       className="min-h-12 min-w-0 flex-1 border-0 bg-transparent px-1 web:focus-visible:ring-0 web:focus-visible:ring-offset-0"
                       accessibilityLabel="매장 또는 메뉴 검색"
+                      accessibilityHint={t(
+                        '매장 이름이나 메뉴 이름을 입력하고 검색 실행을 눌러 주세요.',
+                      )}
                       maxLength={100}
-                      placeholder={t('매장 또는 메뉴 검색')}
+                      placeholder={appTextScale > 1.3 ? '검색어 입력' : '매장 또는 메뉴 검색'}
                       value={query}
                       onChangeText={setQuery}
                       returnKeyType="search"
@@ -581,24 +602,22 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
                   <Button
                     variant="ghost"
                     className="min-h-12 min-w-0 flex-1 justify-start px-2 py-1"
-                    accessibilityLabel="매장 또는 메뉴 검색"
-                    accessibilityState={{ expanded: false }}
+                    // Opens the search field in place; it is not a disclosure, so no expanded state.
+                    accessibilityLabel={
+                      submitted
+                        ? `${t('매장 또는 메뉴 검색')}, ${submitted}`
+                        : '매장 또는 메뉴 검색'
+                    }
+                    accessibilityHint="검색어 입력 창을 열어요."
                     onPress={openSearch}
                   >
+                    {/* Wraps instead of cutting off "검색" at large text. */}
                     {submitted ? (
-                      <Text
-                        translate={false}
-                        className="flex-1 text-left text-base font-normal"
-                        numberOfLines={1}
-                      >
+                      <Text translate={false} className="flex-1 text-left text-base font-normal">
                         {submitted}
                       </Text>
                     ) : (
-                      <Text
-                        variant="muted"
-                        className="flex-1 text-left text-base font-normal"
-                        numberOfLines={1}
-                      >
+                      <Text variant="muted" className="flex-1 text-left text-base font-normal">
                         매장 또는 메뉴 검색
                       </Text>
                     )}
@@ -623,6 +642,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
             )}
             <View className="px-3 py-2">
               <SegmentedControl
+                tabs
                 mapChoice
                 value={view}
                 onChange={(next) => void changeView(next)}

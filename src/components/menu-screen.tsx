@@ -1,6 +1,6 @@
 import { menuDescription } from '@/lib/catalog';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import { Link, router, useFocusEffect } from 'expo-router';
 import { Bookmark, ShoppingBag } from 'lucide-react-native';
 import { ItemOptionsSheet } from './item-options-sheet';
@@ -118,6 +118,11 @@ export function MenuScreen({
                 variant="secondary"
                 size="lg"
                 className="min-h-16 flex-wrap justify-between gap-3"
+                accessibilityLabel={
+                  qty
+                    ? `${t('장바구니 보기')}, ${t(`${qty}개`)}, ${t(money(app.cart.total))}`
+                    : t('장바구니 비어 있음')
+                }
               >
                 <View className="min-w-0 flex-1 flex-row items-center gap-2">
                   <Icon as={ShoppingBag} className="text-primary" size={24} accessible={false} />
@@ -186,9 +191,10 @@ export function MenuScreen({
             </Text>
           )}
           {!!categories.length && (
+            // Categories switch the list below, so they are tabs, not radio buttons.
             <View
               className="flex-row flex-wrap gap-2"
-              accessibilityRole="radiogroup"
+              accessibilityRole="tablist"
               accessibilityLabel={t('메뉴 분류')}
             >
               {categories.map((entry) => {
@@ -199,8 +205,8 @@ export function MenuScreen({
                     key={entry}
                     variant={checked ? 'default' : 'outline'}
                     size="sm"
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked }}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: checked }}
                     accessibilityLabel={`${t(entry)}, ${t(`${count}개`)}`}
                     onPress={() => setCategory(entry)}
                   >
@@ -270,13 +276,9 @@ export function MenuScreen({
                     size="sm"
                     className="self-start"
                     disabled={!savedMenus.ready}
-                    {...(Platform.OS === 'web'
-                      ? { role: 'button' as const, 'aria-pressed': saved }
-                      : {
-                          accessibilityRole: 'togglebutton' as const,
-                          accessibilityState: { checked: saved },
-                        })}
-                    accessibilityLabel={`${name}, ${t('메뉴 저장')}`}
+                    // The name says the action, like the visible text; a pressed state
+                    // on top of "저장 해제" read as the opposite of what it does.
+                    accessibilityLabel={`${name}, ${t(saved ? '메뉴 저장 해제' : '메뉴 저장')}`}
                     onPress={() =>
                       void savedMenus
                         .toggle({
