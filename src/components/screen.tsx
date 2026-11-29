@@ -153,13 +153,18 @@ export function Screen({
                     <Text variant="muted">잠시만 기다려 주세요.</Text>
                   </View>
                 )}
-                {!!app.notice && (
-                  <View className="rounded-2xl border border-primary bg-secondary p-4">
-                    <Text accessibilityLiveRegion={Platform.OS === 'web' ? 'polite' : undefined}>
-                      {app.notice}
-                    </Text>
-                  </View>
-                )}
+                <View
+                  className={Platform.OS === 'web' ? 'contents' : undefined}
+                  style={Platform.OS !== 'web' && !app.notice ? { display: 'none' } : undefined}
+                  aria-live={Platform.OS === 'web' && focused ? 'polite' : undefined}
+                  aria-atomic={Platform.OS === 'web' ? true : undefined}
+                >
+                  {!!app.notice && (
+                    <View className="rounded-2xl border border-primary bg-secondary p-4">
+                      <Text>{app.notice}</Text>
+                    </View>
+                  )}
+                </View>
                 {children}
                 {voice && app.settings.voiceInput && focused && (
                   <VoiceControls onTranscript={onTranscript} />

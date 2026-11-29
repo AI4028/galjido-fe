@@ -111,6 +111,21 @@ test('a history lookup failure has a retry and does not claim the list is empty'
   expect(mockApp.api.kioskInfo).not.toHaveBeenCalled();
 });
 
+test('the submission receipt stays available when the store accepts and when reopened from history', async () => {
+  mockApp.getOrder.mockResolvedValueOnce(order).mockResolvedValue({ ...order, status: 'accepted' });
+  const detail = await render(<OrderScreen />);
+  await screen.findByText('주문 접수 대기');
+  const receipt = screen.getByText('주문 전송 완료');
+  await fireEvent.press(screen.getByText('상태 새로고침'));
+  await screen.findByText('매장에서 주문을 접수했어요');
+  expect(screen.getByText('주문 전송 완료')).toBe(receipt);
+  await detail.unmount();
+  await render(<OrderScreen />);
+  await screen.findByText('매장에서 주문을 접수했어요');
+  expect(screen.getByText('주문 전송 완료')).toBeTruthy();
+  expect(screen.getByLabelText('주문 번호 157')).toBeTruthy();
+});
+
 test('a cancel race returns to the accepted order instead of showing cancellation', async () => {
   mockApp.getOrder.mockResolvedValueOnce(order).mockResolvedValue({ ...order, status: 'accepted' });
   mockApp.cancel.mockRejectedValue(new ApiError('too-late-to-cancel', 409, 'Too late'));

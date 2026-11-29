@@ -32,18 +32,30 @@ test('native reads the total and each order line as one phrase', async () => {
   expect(screen.getByLabelText('합계, 4,000원')).toBeTruthy();
 });
 
-test('order progress reads only the current status and step', async () => {
+test('each visible order stage exposes its position and state in reading order', async () => {
   const view = await render(<OrderProgress status="preparing" />);
-  expect(screen.getByLabelText('준비 중, 주문 4단계 중 3단계')).toBeTruthy();
+  expect(
+    screen.getAllByLabelText(/^주문 4단계 중/).map((step) => step.props.accessibilityLabel),
+  ).toEqual([
+    '주문 4단계 중 1단계, 전송, 완료',
+    '주문 4단계 중 2단계, 접수, 완료',
+    '주문 4단계 중 3단계, 준비 중, 현재 단계',
+    '주문 4단계 중 4단계, 준비 완료, 대기',
+  ]);
 
   await view.rerender(
     <LanguageContext.Provider value="en">
       <OrderProgress status="submitted" />
     </LanguageContext.Provider>,
   );
-  expect(screen.getByLabelText('Sent, Order step 1 of 4')).toBeTruthy();
+  expect(screen.getByLabelText('Order step 1 of 4, Sent, Current step')).toBeTruthy();
 
+  await view.rerender(<OrderProgress status="picked_up" />);
+  expect(screen.getAllByLabelText(/, 완료$/)).toHaveLength(4);
+  await view.rerender(<OrderProgress status="failed" />);
+  expect(screen.getByLabelText('주문 4단계 중 1단계, 전송 실패')).toBeTruthy();
   await view.rerender(<OrderProgress status="cancelled" />);
+  expect(screen.queryByLabelText(/^주문 4단계 중/)).toBeNull();
   expect(screen.getByText('주문 취소')).toBeTruthy();
 });
 

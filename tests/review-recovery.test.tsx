@@ -93,6 +93,28 @@ test('requires a named dining choice and exposes which radio button is checked',
   expect(mockApp.submit).toHaveBeenCalledWith('counter', '', 'takeaway');
 });
 
+test('keeps order details readable until the server confirms the submission', async () => {
+  let finish!: (order: { orderId: string }) => void;
+  mockApp.submit = jest.fn(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  await render(<Review />);
+  await fireEvent.press(screen.getByText('주문 완료'));
+  expect(screen.getByText('주문 메뉴')).toBeTruthy();
+  expect(screen.getByText('주문 전송 중입니다. 잠시 기다려 주세요.')).toBeTruthy();
+  expect(screen.getByRole('radio', { name: '포장하기' })).toBeDisabled();
+  expect(screen.queryByText('주문 진행')).toBeNull();
+  expect(router.replace).not.toHaveBeenCalled();
+  await act(async () => finish({ orderId: 'confirmed' }));
+  expect(router.replace).toHaveBeenCalledWith({
+    pathname: '/orders/[orderId]',
+    params: { orderId: 'confirmed' },
+  });
+});
+
 test('opens the recovered order once the app learns it after a lost response', async () => {
   const view = await render(<Review />);
   await act(async () => {

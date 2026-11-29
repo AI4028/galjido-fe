@@ -16,22 +16,13 @@ const stages = [
   { status: 'ready', label: '준비 완료' },
 ] as const;
 
-export function OrderProgress({ status }: { status: OrderStatus | 'sending' | 'failed' }) {
+export function OrderProgress({ status }: { status: OrderStatus | 'failed' }) {
   const { t, language } = useTranslation();
   const { width, fontScale } = useWindowDimensions();
   const scale = useContext(TextScaleContext) * fontScale;
   const vertical = width < (language === 'en' ? 360 : 310) || scale > 1.35;
   const activeIndex =
     status === 'picked_up' ? stages.length : stages.findIndex((s) => s.status === status);
-  // Read the current status once instead of every numbered step.
-  const step = Math.max(activeIndex, 0);
-  const summary =
-    status === 'failed'
-      ? t('전송 실패')
-      : status === 'picked_up'
-        ? t('픽업 완료')
-        : `${t((stages[step] ?? stages[0]).label)}, ${t(`주문 ${stages.length}단계 중 ${step + 1}단계`)}`;
-
   return (
     <Card className="border-0 bg-secondary py-4 shadow-none">
       <CardContent className="gap-3 px-4">
@@ -42,12 +33,18 @@ export function OrderProgress({ status }: { status: OrderStatus | 'sending' | 'f
             <Text className="shrink font-semibold">주문 취소</Text>
           </View>
         ) : (
-          <SpokenGroup label={summary} className={cn(vertical ? 'gap-2' : 'flex-row')}>
+          <View className={vertical ? 'gap-2' : 'flex-row'}>
             {stages.map(({ status: stage, label }, index) => {
               const failed = index === 0 && status === 'failed';
-              const current = index === activeIndex || (index === 0 && status === 'sending');
+              const current = index === activeIndex;
               const complete = index < activeIndex;
               const caption = failed ? '전송 실패' : label;
+              const state = complete ? '완료' : current ? '현재 단계' : '대기';
+              const spoken = [
+                t(`주문 ${stages.length}단계 중 ${index + 1}단계`),
+                t(caption),
+                ...(failed ? [] : [t(state)]),
+              ].join(', ');
               return (
                 <View
                   key={stage}
@@ -66,6 +63,8 @@ export function OrderProgress({ status }: { status: OrderStatus | 'sending' | 'f
                     />
                   )}
                   <View
+                    aria-hidden
+                    importantForAccessibility="no-hide-descendants"
                     className={cn(
                       'h-8 w-8 shrink-0 items-center justify-center rounded-full border',
                       failed
@@ -86,7 +85,6 @@ export function OrderProgress({ status }: { status: OrderStatus | 'sending' | 'f
                       />
                     ) : (
                       <Text
-                        aria-hidden
                         className={cn(
                           'text-sm font-bold leading-none',
                           current && 'text-primary-foreground',
@@ -96,19 +94,21 @@ export function OrderProgress({ status }: { status: OrderStatus | 'sending' | 'f
                       </Text>
                     )}
                   </View>
-                  <Text
-                    variant="small"
-                    className={cn(
-                      vertical ? 'shrink' : 'text-center',
-                      current || failed ? 'font-bold' : 'text-muted-foreground',
-                    )}
-                  >
-                    {caption}
-                  </Text>
+                  <SpokenGroup label={spoken}>
+                    <Text
+                      variant="small"
+                      className={cn(
+                        vertical ? 'shrink' : 'text-center',
+                        current || failed ? 'font-bold' : 'text-muted-foreground',
+                      )}
+                    >
+                      {caption}
+                    </Text>
+                  </SpokenGroup>
                 </View>
               );
             })}
-          </SpokenGroup>
+          </View>
         )}
       </CardContent>
     </Card>
