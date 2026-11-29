@@ -1,7 +1,6 @@
 import { pickMenuPhoto } from '@/lib/pick-menu-photo';
 import { CatalogThumbnail } from '@/components/catalog-thumbnail';
 import { useTranslation } from '@/lib/i18n';
-import { paymentLabels } from '@/lib/types';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import {
@@ -16,7 +15,7 @@ import { IconTile, SectionHeading, StatusBadge } from '@/components/brand';
 import { Icon } from '@/components/ui/icon';
 import * as Linking from 'expo-linking';
 import QRCode from 'react-native-qrcode-svg';
-import { Screen } from '@/components/screen';
+import { NavLink, Screen } from '@/components/screen';
 import { Text } from '@/components/ui/text';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,7 +26,9 @@ import { subscribe } from '@/lib/live';
 import { secrets } from '@/lib/storage';
 import { money } from '@/lib/cart';
 import {
+  diningLabels,
   nextStatus,
+  paymentLabels,
   statusLabels,
   type Heartbeat,
   type Order,
@@ -237,6 +238,7 @@ export default function Kiosk() {
               <Text>로그아웃 · 키 삭제</Text>
             </Button>
           </View>
+          <NavLink href="/kiosk-boards">블루투스 보드 설정 (키오스크 찾기 화살표)</NavLink>
           <View className="flex-row flex-wrap gap-5">
             <Card className="flex-1" style={{ flexBasis: 340 }}>
               <CardContent className="gap-4">
@@ -367,6 +369,9 @@ export default function Kiosk() {
                     #{order.orderNumber} · {statusLabels[order.status]}
                   </Text>
                   <Text>{order.summary}</Text>
+                  {order.diningOption && (
+                    <Text className="font-semibold">{diningLabels[order.diningOption]}</Text>
+                  )}
                   <Text>
                     {money(order.total)} · {paymentLabels[order.paymentMethod]}
                     {order.simulatedApprovedAmount != null && <Text> · 모의 결제</Text>}
