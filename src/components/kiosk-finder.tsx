@@ -1,4 +1,5 @@
 import { ArrowUp, Bluetooth, Compass, Volume2 } from 'lucide-react-native';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { BoardMap } from '@/components/board-setup';
@@ -66,6 +67,18 @@ export function KioskFinder({ heading, compassStatus, allowCompass, onBeacon }: 
   const [position, setPosition] = useState<Position | null>(null);
   const [now, setNow] = useState(Date.now());
   const lastSpoken = useRef('');
+  // Speak only while this screen is shown; clear our banner when it's left.
+  const [focused, setFocused] = useState(true);
+  const lastAnnounced = useRef<string | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => {
+        setFocused(false);
+        if (lastAnnounced.current) app.clearNotice(lastAnnounced.current);
+      };
+    }, [app]),
+  );
 
   const onReading = useCallback((rssi: number) => {
     const at = Date.now();
@@ -192,12 +205,13 @@ export function KioskFinder({ heading, compassStatus, allowCompass, onBeacon }: 
           : `${beacon.kioskId} 키오스크 신호를 찾았어요. ${withCopula(step?.label ?? '')}`;
 
   useEffect(() => {
-    if (!sentence) return;
+    if (!sentence || !focused) return;
     const key = sentence.replace(/\d+시 방향/, '');
     if (key === lastSpoken.current) return;
     lastSpoken.current = key;
+    lastAnnounced.current = sentence;
     app.announce(sentence);
-  }, [sentence, app]);
+  }, [sentence, focused, app]);
 
   async function begin() {
     // Start the scan first, straight from the tap: Chrome refuses a scan that

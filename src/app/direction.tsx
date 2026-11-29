@@ -1,8 +1,8 @@
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
-import { useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ArrowUp, Compass, List, MapPin, Volume2 } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { Problem } from '@/components/feedback';
 import { KioskFinder } from '@/components/kiosk-finder';
@@ -103,8 +103,29 @@ export default function Direction() {
     };
   }, [storeId, directoryPlace, app.api, app.store]);
 
+  // The page stays mounted under other tabs: pause GPS, re-routing and speech
+  // there, and take this page's last announcement off the shared banner.
+  const [focused, setFocused] = useState(true);
+  const lastAnnounced = useRef<string | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => {
+        setFocused(false);
+        if (lastAnnounced.current) app.clearNotice(lastAnnounced.current);
+      };
+    }, [app]),
+  );
+  const say = useCallback(
+    (text: string) => {
+      lastAnnounced.current = text;
+      app.announce(text);
+    },
+    [app],
+  );
+
   useEffect(() => {
-    if (!store?.location) return;
+    if (!store?.location || !focused) return;
     let subscription: { remove: () => void } | null = null;
     let cancelled = false;
     void (async () => {
@@ -135,7 +156,7 @@ export default function Direction() {
       cancelled = true;
       subscription?.remove();
     };
-  }, [store?.location]);
+  }, [store?.location, focused]);
 
   const venue = store?.location ?? null;
 
@@ -190,7 +211,7 @@ export default function Direction() {
 
   const progress = route && fix ? routeProgress(route.steps, fix, stepFloor.current) : null;
   useEffect(() => {
-    if (!route || !fix) return;
+    if (!route || !fix || !focused) return;
     const here = routeProgress(route.steps, fix, stepFloor.current);
     if (!here) return;
     stepFloor.current = Math.max(stepFloor.current, here.step);
@@ -198,10 +219,10 @@ export default function Direction() {
     // Two fixes in a row off the line, so one GPS jump doesn't re-route.
     if (offRoute.current >= 2 && Date.now() - lastRouteAt.current > REROUTE_EVERY_MS) {
       offRoute.current = 0;
-      app.announce('경로를 벗어나 새 경로를 찾고 있어요.');
+      say('경로를 벗어나 새 경로를 찾고 있어요.');
       setRouteFrom({ lat: fix.lat, lng: fix.lng });
     }
-  }, [fix, route, app]);
+  }, [fix, route, focused, say]);
 
   const radius = arrivalRadius(fix?.accuracy);
   const arrived =
@@ -235,18 +256,18 @@ export default function Direction() {
           : null;
 
   useEffect(() => {
-    if (!speech || speech.key === lastSpoken.current.key) return;
+    if (!focused || !speech || speech.key === lastSpoken.current.key) return;
     const now = Date.now();
     const turned = lastSpoken.current.key.split('|')[0] !== speech.key.split('|')[0];
     if (!speech.urgent && !turned && now - lastSpoken.current.at < ANNOUNCE_EVERY_MS) return;
     lastSpoken.current = { key: speech.key, at: now };
-    app.announce(speech.text);
+    say(speech.text);
     if (speech.key === 'arrived' && !arrivedOnce.current) {
       arrivedOnce.current = true;
       if (Platform.OS !== 'web')
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     }
-  }, [speech?.key, speech?.text, speech?.urgent, app]);
+  }, [speech?.key, speech?.text, speech?.urgent, focused, say]);
 
   const displayName = store && (language === 'en' ? store.nameEn || store.name : store.name);
   const spokenNow = instruction?.sentence ?? straight?.sentence;

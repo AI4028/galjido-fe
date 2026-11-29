@@ -78,7 +78,23 @@ jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: require('reac
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
-jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({ storeId: 'gist-cafe' }) }));
+// Focus: screens run their focus effect on mount; `mockBlur()` leaves them.
+const mockFocusCleanups: (() => void)[] = [];
+function mockBlur() {
+  mockFocusCleanups.splice(0).forEach((cleanup) => cleanup());
+}
+jest.mock('expo-router', () => {
+  const { useEffect } = require('react');
+  return {
+    useLocalSearchParams: () => ({ storeId: 'gist-cafe' }),
+    useFocusEffect: (effect: () => void | (() => void)) =>
+      useEffect(() => {
+        const cleanup = effect();
+        if (cleanup) mockFocusCleanups.push(cleanup);
+        return cleanup;
+      }, [effect]),
+  };
+});
 jest.mock('expo-haptics', () => ({
   notificationAsync: jest.fn().mockResolvedValue(undefined),
   NotificationFeedbackType: { Success: 'success' },
@@ -124,11 +140,14 @@ const mockApp = {
   },
   announce: jest.fn(),
   readAloud: jest.fn(),
+  clearNotice: jest.fn(),
 };
 jest.mock('@/providers/app-provider', () => ({ useApp: () => mockApp }));
 
 beforeEach(() => {
   mockApp.announce.mockClear();
+  mockApp.clearNotice.mockClear();
+  mockFocusCleanups.length = 0;
   mockApp.api.walkRoute.mockReset();
 });
 
@@ -247,4 +266,24 @@ test('a definite answer is not retried', async () => {
   } finally {
     jest.useRealTimers();
   }
+});
+
+test('guidance stops and its banner clears when another tab is opened', async () => {
+  const Location = jest.requireMock('expo-location');
+  mockApp.api.walkRoute.mockRejectedValue(new Error('offline'));
+  await render(<Direction />);
+  await waitFor(() => expect(screen.getByText('100m')).toBeTruthy());
+  const said = '매장은 오른쪽, 3시 방향으로 약 100m 떨어져 있어요.';
+  expect(mockApp.announce).toHaveBeenCalledWith(said);
+  const watch = await Location.watchPositionAsync.mock.results.at(-1).value;
+
+  await act(async () => mockBlur());
+  // GPS stops, this page's announcement leaves the shared banner, and nothing new is said.
+  expect(watch.remove).toHaveBeenCalled();
+  expect(mockApp.clearNotice).toHaveBeenCalledWith(said);
+  mockApp.announce.mockClear();
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+  expect(mockApp.announce).not.toHaveBeenCalled();
 });

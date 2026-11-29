@@ -759,6 +759,9 @@ function useAppState(path: string) {
     focusedNotice,
     announce,
     readAloud: (message: string) => announce(message, undefined, true),
+    /** Clear the notice banner if it still shows `message` (e.g. when a screen is left). */
+    clearNotice: (message: FeedbackMessage) =>
+      setFeedback((current) => (current?.message === message ? undefined : current)),
     report,
     demo,
     repeat: () =>
