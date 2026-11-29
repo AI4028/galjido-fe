@@ -1,7 +1,9 @@
+import type { BoardLayout } from './ble-position';
 import type {
   Cart,
   CartItem,
   Connection,
+  DiningOption,
   Heartbeat,
   LiveEvent,
   Order,
@@ -13,6 +15,8 @@ import type {
   PlaceSearchResult,
   AccessibilityRecords,
 } from './types';
+import type { Position } from './location';
+import type { WalkRoute } from './walk-route';
 export class ApiError extends Error {
   constructor(
     public code: string,
@@ -126,6 +130,16 @@ export class Api {
   };
   accessibilityNearby = (lat: number, lng: number) =>
     this.request<AccessibilityRecords>(`/accessibility/nearby?lat=${lat}&lng=${lng}&radiusM=300`);
+  walkRoute = (from: Position, to: Position, lang: 'ko' | 'en') => {
+    const params = new URLSearchParams({
+      originLat: String(from.lat),
+      originLng: String(from.lng),
+      destLat: String(to.lat),
+      destLng: String(to.lng),
+      lang,
+    });
+    return this.request<WalkRoute>(`/route/walk?${params}`);
+  };
   nearby = async (lat: number, lng: number) =>
     (await this.request<Store[]>(`/stores/nearby?lat=${lat}&lng=${lng}&radiusM=3000`)).map(
       this.withMedia,
@@ -160,11 +174,12 @@ export class Api {
     device: string,
     quoteId?: string,
     simulatePayment?: boolean,
+    diningOption?: DiningOption,
   ) =>
     this.request<Order>(
       `/sessions/${id}/order`,
       'POST',
-      { items, paymentMethod, note, quoteId, simulatePayment },
+      { items, paymentMethod, note, quoteId, simulatePayment, diningOption },
       device,
       { 'Idempotency-Key': `order:${id}` },
     );
@@ -191,9 +206,12 @@ export class Api {
     this.request<Session | null>('/kiosk/session', 'GET', undefined, key);
   kioskOrders = (key: string) => this.request<Order[]>('/kiosk/orders', 'GET', undefined, key);
   kioskInfo = (id: string) =>
-    this.request<{ kioskId: string; storeId: string; name: string }>(
+    this.request<{ kioskId: string; storeId: string; name: string; boards?: BoardLayout | null }>(
       `/kiosks/${encodeURIComponent(id)}`,
     );
+  /** Staff: save where the kiosk's three Bluetooth boards stand. */
+  saveBoards = (layout: BoardLayout, key: string) =>
+    this.request<BoardLayout>('/kiosk/boards', 'PUT', layout, key);
   setStatus = (id: string, status: OrderStatus, key: string) =>
     this.request<LiveEvent>(`/kiosk/orders/${id}/status`, 'POST', { status }, key);
   resolveHelp = (id: string, key: string) =>
