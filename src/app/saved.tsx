@@ -207,7 +207,7 @@ function SavedMenus() {
               <View className="flex-row items-start gap-3">
                 <CatalogThumbnail imageUrl={item?.imageUrl} size={52} />
                 <View className="min-w-0 flex-1 gap-1">
-                  <Text variant="h3" translate={false}>
+                  <Text variant="h3" aria-level={2} translate={false}>
                     {name}
                   </Text>
                   <Text variant="muted" translate={false}>

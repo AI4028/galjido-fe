@@ -19,7 +19,7 @@ export function PlacePreview({ store, onClose }: { store: Store; onClose: () => 
       <View className="flex-row items-start gap-2">
         <CatalogThumbnail imageUrl={store.imageUrl} size={48} />
         <View className="min-w-0 flex-1 gap-1">
-          <Text variant="h3" translate={false}>
+          <Text variant="h3" aria-level={2} translate={false}>
             {language === 'en' ? store.nameEn || store.name : store.name}
           </Text>
           <Text variant="muted" translate={false}>
@@ -34,7 +34,9 @@ export function PlacePreview({ store, onClose }: { store: Store; onClose: () => 
       {!!distance && (
         <View className="flex-row items-center gap-2">
           <Icon as={MapPin} size={16} className="text-primary" />
-          <Text variant="small" translate={false}>{distance}</Text>
+          <Text variant="small" translate={false}>
+            {distance}
+          </Text>
         </View>
       )}
       {!!(store.hours || store.hoursEn) && (

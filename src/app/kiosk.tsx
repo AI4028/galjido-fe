@@ -233,7 +233,7 @@ export default function Kiosk() {
             <Card className="flex-1" style={{ flexBasis: 340 }}>
               <CardContent className="gap-4">
                 <IconTile icon={Link2} />
-                <Text variant="h3">휴대폰 주문</Text>
+                <Text variant="h3" aria-level={2}>휴대폰 주문</Text>
                 {store?.orderingPaused ? (
                   <View className="gap-2 rounded-2xl border border-primary bg-secondary p-4">
                     <Text className="font-bold" accessibilityLiveRegion="polite">
@@ -263,11 +263,15 @@ export default function Kiosk() {
             <Card className="flex-1" style={{ flexBasis: 340 }}>
               <CardContent className="gap-4">
                 <IconTile icon={ShoppingBag} />
-                <Text variant="h3">고객 장바구니</Text>
+                <Text variant="h3" aria-level={2}>
+                  고객 장바구니
+                </Text>
                 {session ? (
                   <>
                     <Text>{session.cart.summary || '메뉴를 고르는 중입니다.'}</Text>
-                    <Text variant="h2">{money(session.cart.total)}</Text>
+                    <Text variant="h2" role={undefined} aria-level={undefined}>
+                      {money(session.cart.total)}
+                    </Text>
                     {session.helpRequested && (
                       <>
                         <Text accessibilityLiveRegion="assertive">고객이 도움을 요청했습니다.</Text>
@@ -300,7 +304,7 @@ export default function Kiosk() {
           {!!helpRequests.length && (
             <Card>
               <CardContent className="gap-4">
-                <Text variant="h3" accessibilityLiveRegion="polite">
+                <Text variant="h3" aria-level={2} accessibilityLiveRegion="polite">
                   도움 요청
                 </Text>
                 {helpRequests.map((request) => (
@@ -339,7 +343,7 @@ export default function Kiosk() {
             {orders.map((order) => (
               <Card key={order.orderId} className="w-full md:w-[48%]">
                 <CardContent className="gap-4">
-                  <Text variant="h3">
+                  <Text variant="h3" aria-level={2}>
                     #{order.orderNumber} · {statusLabels[order.status]}
                   </Text>
                   <Text>{order.summary}</Text>

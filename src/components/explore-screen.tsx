@@ -351,7 +351,9 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
     <>
       {!!placeError && (
         <View className="gap-3 rounded-2xl border border-border bg-card p-4">
-          <Text variant="h3">장소를 불러오지 못했어요</Text>
+          <Text variant="h3" aria-level={2}>
+            장소를 불러오지 못했어요
+          </Text>
           <Text accessibilityRole="alert">{placeError}</Text>
           <Button
             variant="outline"
@@ -426,7 +428,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
         (!!position && placeStatus.status === 'results')));
   const emptyResults = noResults && (
     <View className="gap-3 rounded-2xl border border-border bg-card p-4">
-      <Text variant="h3" accessibilityLiveRegion="polite">
+      <Text variant="h3" aria-level={2} accessibilityLiveRegion="polite">
         검색 결과가 없어요
       </Text>
       <Text variant="muted">다른 매장명이나 메뉴로 찾아보세요.</Text>

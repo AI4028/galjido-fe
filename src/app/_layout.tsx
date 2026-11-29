@@ -40,7 +40,7 @@ function Layout() {
               <Stack screenOptions={{ headerShown: false }} />
             ) : (
               <View className="flex-1 items-center justify-center gap-6 bg-background px-8">
-                <Text variant="h3" className="text-center">
+                <Text variant="h3" aria-level={1} className="text-center">
                   갈 곳을 살피고, 내 방식으로 주문하다.
                 </Text>
                 <Image

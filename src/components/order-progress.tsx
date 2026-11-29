@@ -26,7 +26,9 @@ export function OrderProgress({ status }: { status: OrderStatus | 'failed' }) {
   return (
     <Card className="border-0 bg-secondary py-4 shadow-none">
       <CardContent className="gap-3 px-4">
-        <Text variant="h4">주문 진행</Text>
+        <Text variant="h4" aria-level={3}>
+          주문 진행
+        </Text>
         {status === 'cancelled' ? (
           <View className="flex-row items-center gap-2">
             <Icon as={X} size={18} className="text-destructive" accessible={false} />

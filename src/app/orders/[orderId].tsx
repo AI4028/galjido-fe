@@ -213,7 +213,7 @@ export default function OrderScreen() {
               <CardContent className="gap-3 px-4">
                 <View className="flex-row items-center gap-2">
                   <Icon as={CreditCard} size={20} className="text-primary" accessible={false} />
-                  <Text variant="h4" className="shrink">
+                  <Text variant="h4" aria-level={3} className="shrink">
                     {order.simulatedApprovedAmount != null ? '모의 결제 내역' : '현장 결제 안내'}
                   </Text>
                 </View>
@@ -233,7 +233,7 @@ export default function OrderScreen() {
               <CardContent className="gap-3 px-4">
                 <View className="flex-row items-center gap-2">
                   <Icon as={MapPin} size={20} className="text-primary" accessible={false} />
-                  <Text variant="h4" className="shrink">
+                  <Text variant="h4" aria-level={3} className="shrink">
                     픽업 안내
                   </Text>
                 </View>
@@ -255,7 +255,9 @@ export default function OrderScreen() {
           )}
           <Card className="py-4 shadow-none">
             <CardContent className="gap-3 px-4">
-              <Text variant="h4">주문 메뉴 요약</Text>
+              <Text variant="h4" aria-level={3}>
+                주문 메뉴 요약
+              </Text>
               {order.lines?.length ? (
                 <OrderLines lines={order.lines} />
               ) : (

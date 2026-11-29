@@ -45,11 +45,11 @@ function HistoryCard({
       <CardContent className="gap-3 px-4">
         <View className="flex-row flex-wrap items-center justify-between gap-2">
           {store ? (
-            <Text variant="h3" translate={false} className="shrink">
+            <Text variant="h3" aria-level={2} translate={false} className="shrink">
               {(language === 'en' && store.nameEn) || store.name}
             </Text>
           ) : (
-            <Text variant="h3">{`주문 번호 ${order.orderNumber}`}</Text>
+            <Text variant="h3" aria-level={2}>{`주문 번호 ${order.orderNumber}`}</Text>
           )}
           <StatusBadge selected={isOpenOrder(order)}>{statusLabels[order.status]}</StatusBadge>
         </View>
