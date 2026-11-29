@@ -23,6 +23,13 @@ Newest first, four lines, no stories:
 
 ---
 
+### 2026-11-29 · Write invisible characters by name
+
+- **Hit:** a `' '` escape ended up in the source as a real no-break space, and a sed fix turned it into `'00a0'`. Tests still passed, because the test strings were mangled the same way.
+- **Why:** the edit tool and Python heredocs write the character itself; sed treats `\u` in a replacement as "uppercase the next letter".
+- **Fix:** `const noBreakSpace = String.fromCharCode(0xa0)`, used in the code and the test.
+- **Rule:** name invisible characters with `String.fromCharCode` and check with `grep -c $'\xc2\xa0'`.
+
 ### 2026-11-29 · Jest reports a system font scale of 2
 
 - **Hit:** a large-text change to the search field failed 12 discovery tests with `Unable to find an element with placeholder: 매장 또는 메뉴 검색`.

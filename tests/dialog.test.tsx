@@ -94,6 +94,9 @@ class FakeElement {
   setAttribute(name: string, value: string) {
     this.attributes[name] = value;
   }
+  removeAttribute(name: string) {
+    delete this.attributes[name];
+  }
   getClientRects() {
     return Array.from({ length: this.rects });
   }
@@ -159,6 +162,26 @@ describe('dialog focus on web', () => {
     mockReceived.content!.onCloseAutoFocus(close);
     expect(close.defaultPrevented).toBe(true);
     expect(page.activeElement).toBe(trigger);
+  });
+
+  it('keeps the description linked unless the dialog asks to read it only in order', async () => {
+    page.elements['dialog-title'] = new FakeElement();
+    const linked = new FakeElement({
+      'aria-labelledby': 'dialog-title',
+      'aria-describedby': 'dialog-description',
+    });
+    const view = await render(<DialogContent>{null}</DialogContent>);
+    mockReceived.content!.onOpenAutoFocus(focusEvent(linked));
+    expect(linked.getAttribute('aria-describedby')).toBe('dialog-description');
+
+    const unlinked = new FakeElement({
+      'aria-labelledby': 'dialog-title',
+      'aria-describedby': 'dialog-description',
+    });
+    await view.rerender(<DialogContent linkDescription={false}>{null}</DialogContent>);
+    mockReceived.content!.onOpenAutoFocus(focusEvent(unlinked));
+    expect(unlinked.getAttribute('aria-describedby')).toBeNull();
+    expect(page.activeElement).toBe(page.elements['dialog-title']);
   });
 
   it('returns to the screen heading when the opening control is gone', async () => {

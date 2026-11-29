@@ -18,6 +18,8 @@ import { spokenQuantity, voiceSelection } from '@/lib/voice';
 import { useApp } from '@/providers/app-provider';
 
 export type CartEdit = { index: number; original: CartItem };
+// Appended to every other message so the live region re-reads repeated text.
+const noBreakSpace = String.fromCharCode(0xa0);
 
 function recognizeOptions(item: MenuItem, text: string, current: Options): Options {
   const normalized = text.toLowerCase().replace(/\s/g, '');
@@ -70,7 +72,7 @@ export function ItemOptionsSheet({
   const [qty, setQty] = useState(() =>
     Math.max(1, Math.min(10, edit?.original.qty ?? voiceSelection(speech, []).qty)),
   );
-  const [quantityFeedback, setQuantityFeedback] = useState('');
+  const [changeFeedback, setChangeFeedback] = useState({ text: '', count: 0 });
   const [missing, setMissing] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -89,11 +91,18 @@ export function ItemOptionsSheet({
   const blocked = app.busy || saving;
   const estimated = money(estimate(item, qty, options));
 
+  // Each change is read as one short phrase from the sheet's own live region:
+  // what changed and the new amount, not the whole sheet again. The screen's
+  // notice is behind the dialog and hidden from screen readers while it is open.
+  function tell(message: string) {
+    if (Platform.OS === 'web')
+      setChangeFeedback((previous) => ({ text: message, count: previous.count + 1 }));
+    else AccessibilityInfo.announceForAccessibility(message);
+  }
+
   function changeQuantity(value: number) {
     setQty(value);
-    const message = `${t(`${value}개`)}, ${t(money(estimate(item, value, options)))}`;
-    if (Platform.OS === 'web') setQuantityFeedback(message);
-    else AccessibilityInfo.announceForAccessibility(message);
+    tell(`${t(`${value}개`)}, ${t(money(estimate(item, value, options)))}`);
   }
 
   function focusGroup(id: string) {
@@ -174,7 +183,9 @@ export function ItemOptionsSheet({
         if (!open) onClose();
       }}
     >
-      <DialogContent presentation="sheet" className="gap-3">
+      {/* The menu description is read once, after the title, instead of again with
+          every re-announcement of the dialog while choosing options. */}
+      <DialogContent presentation="sheet" className="gap-3" linkDescription={false}>
         <DialogTitle>{edit ? '담긴 메뉴 수정' : <>{name}</>}</DialogTitle>
         <ScrollView
           ref={scroll}
@@ -223,7 +234,6 @@ export function ItemOptionsSheet({
                   accessibilityRole="header"
                   // Under the sheet title (level 2).
                   aria-level={3}
-                  
                   accessibilityLabel={
                     invalid ? t(`${group.name} 옵션을 선택해 주세요.`) : undefined
                   }
@@ -278,7 +288,7 @@ export function ItemOptionsSheet({
                           const next = { ...options };
                           if (group.type === 'multi') {
                             if (!selected && ids.length >= limit) {
-                              app.announce(`${t('최대')} ${t(`${limit}개`)}`);
+                              tell(`${t('최대')} ${t(`${limit}개`)}`);
                               return;
                             }
                             next[group.id] = selected
@@ -289,6 +299,13 @@ export function ItemOptionsSheet({
                           setOptions(next);
                           if (next[missing]?.length) setMissing('');
                           setError('');
+                          const value = next[group.id];
+                          const chosen = Array.isArray(value)
+                            ? value.includes(choice.id)
+                            : value === choice.id;
+                          tell(
+                            `${t(choice.name)} ${t(chosen ? '선택됨' : '선택 해제됨')}, ${t(money(estimate(item, qty, next)))}`,
+                          );
                         }}
                       >
                         <Icon
@@ -326,7 +343,9 @@ export function ItemOptionsSheet({
           <QuantityStepper qty={qty} onChange={changeQuantity} disabled={blocked} />
           {Platform.OS === 'web' && (
             <Text className="sr-only" aria-live="polite" aria-atomic translate={false}>
-              {quantityFeedback}
+              {/* Every other message ends in a no-break space, so repeats are read again. */}
+              {changeFeedback.text &&
+                `${changeFeedback.text}${changeFeedback.count % 2 ? noBreakSpace : ''}`}
             </Text>
           )}
           <Button
