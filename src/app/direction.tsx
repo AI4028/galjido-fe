@@ -353,7 +353,7 @@ export default function Direction() {
               </Text>
               {routeRetrying && <Text variant="muted">잠시 후 걷는 경로를 다시 불러올게요.</Text>}
               <View className="items-center gap-2 rounded-3xl bg-card p-6">
-                <Text translate={false} variant="h3" className="text-center">
+                <Text translate={false} variant="h3" aria-level={2} className="text-center">
                   {displayName}
                 </Text>
                 <View

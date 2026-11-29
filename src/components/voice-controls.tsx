@@ -57,7 +57,6 @@ function RecognitionVoiceControls({
     else if (/장바구니|주문|결제|\b(?:cart|checkout|order)\b/i.test(text)) router.push('/cart');
     else if (/고대비|글자|설정|\b(?:settings)\b/i.test(text)) router.push('/settings');
     else if (/길|실내|어디|\b(?:directions)\b/i.test(text)) router.push('/guide');
-    else if (/연결|\b(?:connect)\b/i.test(text)) router.push('/connect');
     else if (/메뉴.*(읽|알려)|\b(?:read (?:the )?menu)\b/i.test(text))
       app.readAloud(
         app.store?.menu

@@ -213,15 +213,10 @@ export default function Help() {
         store.hasOrderTerminal !== false && (
           <>
             <Text variant="muted">
-              이 매장의 키오스크에 연결하면 앱으로 직원에게 도움을 요청할 수 있어요.
+              이 매장 메뉴에서 장바구니에 담으면 앱으로 직원에게 도움을 요청할 수 있어요.
             </Text>
-            <NavLink
-              href={{
-                pathname: '/connect',
-                params: { storeId: store.storeId, next: 'help', from, section },
-              }}
-            >
-              키오스크 연결 후 도움 요청하기
+            <NavLink href={{ pathname: '/menu', params: { storeId: store.storeId } }}>
+              메뉴 열기
             </NavLink>
           </>
         )}

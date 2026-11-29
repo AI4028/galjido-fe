@@ -13,8 +13,6 @@ import {
 } from 'lucide-react-native';
 import { IconTile, SectionHeading, StatusBadge } from '@/components/brand';
 import { Icon } from '@/components/ui/icon';
-import * as Linking from 'expo-linking';
-import QRCode from 'react-native-qrcode-svg';
 import { NavLink, Screen } from '@/components/screen';
 import { Text } from '@/components/ui/text';
 import { Button } from '@/components/ui/button';
@@ -189,12 +187,6 @@ export default function Kiosk() {
     setKey(candidate);
     setDraft('');
   }
-  const expires = heartbeat ? Math.max(0, Math.ceil((heartbeat.expiresAtMs - now) / 1000)) : 0;
-  const pairingUrl = heartbeat
-    ? Linking.createURL('/connect', {
-        queryParams: { kioskId: heartbeat.kioskId, token: heartbeat.token },
-      })
-    : '';
   return (
     <Screen
       title="매장 주문 관리"
@@ -206,9 +198,7 @@ export default function Kiosk() {
           <CardContent className="gap-5">
             <IconTile icon={ShieldCheck} />
             <Text variant="h2">매장 직원으로 시작하기</Text>
-            <Text variant="muted">
-              매장에 발급된 비밀 키를 입력해 주세요. 고객용 연결 코드는 로그인 후 표시돼요.
-            </Text>
+            <Text variant="muted">매장에 발급된 비밀 키를 입력해 주세요.</Text>
             <Text className="font-bold">매장 키오스크 키</Text>
             <Input
               value={draft}
@@ -243,35 +233,19 @@ export default function Kiosk() {
             <Card className="flex-1" style={{ flexBasis: 340 }}>
               <CardContent className="gap-4">
                 <IconTile icon={Link2} />
-                <Text variant="h3">휴대폰 연결</Text>
+                <Text variant="h3" aria-level={2}>휴대폰 주문</Text>
                 {store?.orderingPaused ? (
                   <View className="gap-2 rounded-2xl border border-primary bg-secondary p-4">
                     <Text className="font-bold" accessibilityLiveRegion="polite">
                       휴대폰 주문 일시중지 중
                     </Text>
-                    <Text variant="muted">
-                      고객은 메뉴를 볼 수 있지만 새로 연결하거나 주문을 보낼 수 없어요.
-                    </Text>
+                    <Text variant="muted">고객은 메뉴를 볼 수 있지만 주문을 보낼 수 없어요.</Text>
                   </View>
-                ) : heartbeat && expires > 0 ? (
-                  <>
-                    <Text>{heartbeat.kioskId} · 연결 코드</Text>
-                    <View className="rounded-2xl border border-primary bg-secondary p-4">
-                      <Text className="font-mono text-3xl font-bold tracking-widest" selectable>
-                        {heartbeat.token}
-                      </Text>
-                    </View>
-                    <Text>남은 시간 {expires}초</Text>
-                    <View
-                      className="self-start bg-white p-4"
-                      accessible
-                      accessibilityLabel="휴대폰 연결 QR 코드. 위 연결 코드를 직접 입력할 수도 있습니다."
-                    >
-                      <QRCode value={pairingUrl} size={180} />
-                    </View>
-                  </>
                 ) : (
-                  <Text>연결 코드를 갱신하는 중입니다. 네트워크를 확인해 주세요.</Text>
+                  <Text accessibilityLiveRegion="polite">
+                    휴대폰 주문을 받고 있어요. 고객은 코드 없이 메뉴에서 바로 주문하고, 주문은 이
+                    화면에 나타나요.
+                  </Text>
                 )}
                 {store && (
                   <Button
