@@ -109,6 +109,19 @@ test('an empty page message is a level-2 heading right under the page title', as
   expect(screen.getByRole('heading', { name: '담긴 메뉴가 없어요' }).props['aria-level']).toBe(2);
 });
 
+test('on web, a hint reaches screen readers as the description', async () => {
+  onWeb();
+  const { Button } = jest.requireActual('@/components/ui/button');
+  await render(
+    <Button accessibilityLabel="검색 열기" accessibilityHint="검색어 입력 창을 열어요.">
+      <Text>검색</Text>
+    </Button>,
+  );
+  const button = screen.getByRole('button', { name: '검색 열기' });
+  const hint = screen.getByText('검색어 입력 창을 열어요.', { includeHiddenElements: true });
+  expect(button.props['aria-describedby']).toBe(hint.props.nativeID);
+});
+
 test('web tabs are one Tab stop, point at their panel, and the panel names the chosen tab', async () => {
   onWeb();
   const onChange = jest.fn();

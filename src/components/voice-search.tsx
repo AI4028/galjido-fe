@@ -208,6 +208,8 @@ function VoiceSearchView({
             value={value}
             onChangeText={onChange}
             returnKeyType="search"
+            role="searchbox"
+            inputMode="search"
             accessibilityLabel={t('들은 검색어 수정')}
           />
           <Button disabled={!value.trim()} onPress={() => onSearch(value)}>

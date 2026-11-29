@@ -43,6 +43,12 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
   useDocumentTitle(t('매장 찾기'), t(appName));
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+  // Where focus goes when the search field closes: the results heading after a
+  // search, the search button after "close". Without this the field's removal
+  // leaves keyboard and screen-reader focus on the page body.
+  const resultsHeading = useRef(null);
+  const searchOpener = useRef(null);
+  const focusAfterSearch = useRef<'results' | 'opener' | null>(null);
   const [panelTop, setPanelTop] = useState(64);
   const { height, fontScale } = useWindowDimensions();
   // At large text the search row cannot fit the full placeholder beside its four
@@ -51,6 +57,18 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
   const appTextScale = useContext(TextScaleContext);
   const largeText = appTextScale * fontScale > 1.3;
   const [submitted, setSubmitted] = useState('');
+  useEffect(() => {
+    if (Platform.OS !== 'web' || searchOpen || !focusAfterSearch.current) return;
+    const target = focusAfterSearch.current === 'results' ? resultsHeading : searchOpener;
+    focusAfterSearch.current = null;
+    const frame = requestAnimationFrame(() => {
+      const element = (target.current ?? searchOpener.current) as HTMLElement | null;
+      if (!element?.isConnected) return;
+      if (target === resultsHeading) element.setAttribute('tabindex', '-1');
+      element.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [searchOpen, submitted]);
   const [placeStatus, setPlaceStatus] = useState<PlaceSearchResult | null>(null);
   const [placeLoading, setPlaceLoading] = useState(false);
   const [placeError, setPlaceError] = useState('');
@@ -242,6 +260,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
     if (submitted === next) setPlaceRevision((revision) => revision + 1);
     setSubmitted(next);
     setSelectedId(null);
+    if (searchOpen) focusAfterSearch.current = next ? 'results' : 'opener';
     setSearchOpen(false);
     setVoiceOpen(false);
     Keyboard.dismiss();
@@ -375,7 +394,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
   const resultCount = (
     <View className="min-w-0 shrink gap-1">
       {!!submitted && (
-        <Text variant="h2" translate={false}>
+        <Text ref={resultsHeading} variant="h2" translate={false}>
           {language === 'en' ? `Results for “${submitted}”` : `“${submitted}” 검색 결과`}
         </Text>
       )}
@@ -387,7 +406,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
               ? '매장을 찾고 있어요…'
               : submitted && stores.length
                 ? t(`장소 ${stores.length}곳을 찾았어요`)
-                : t(`${stores.length} 개의 장소`)}
+                : t(`장소 ${stores.length}곳`)}
         </Text>
       )}
       {!!submitted && !emptyCatalog && (
@@ -538,6 +557,8 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
                   >
                     <Input
                       autoFocus
+                      role="searchbox"
+                      inputMode="search"
                       className="min-h-12 min-w-0 flex-1 border-0 bg-transparent px-1 web:focus-visible:ring-0 web:focus-visible:ring-offset-0"
                       accessibilityLabel="매장 또는 메뉴 검색"
                       accessibilityHint={t(
@@ -581,7 +602,10 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
                     variant="ghost"
                     size="icon"
                     accessibilityLabel="검색 닫기"
-                    onPress={() => setSearchOpen(false)}
+                    onPress={() => {
+                      focusAfterSearch.current = 'opener';
+                      setSearchOpen(false);
+                    }}
                   >
                     <Icon as={X} size={21} accessible={false} />
                   </Button>
@@ -603,6 +627,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
                     />
                   </Button>
                   <Button
+                    ref={searchOpener}
                     variant="ghost"
                     className="min-h-12 min-w-0 flex-1 justify-start px-2 py-1"
                     // Opens the search field in place; it is not a disclosure, so no expanded state.
