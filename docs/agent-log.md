@@ -23,6 +23,12 @@ Newest first, four lines, no stories:
 
 ---
 
+### 2026-11-29 · Reverting kiosk pairing on top of later work
+
+- **Hit:** reverting "require kiosk pairing before browsing menus" conflicted with later changes (cart messages, dining option, option sheet redesign).
+- **Fix:** kept the newer UI wherever only layout changed; restored the code-free store session logic; `updateCart(next, storeId, successMessage?, replaceSessionId?)` keeps both features, so callers that replace another store's cart pass `undefined` for the message.
+- **Rule:** after a revert, check every caller of a function whose signature both sides changed.
+
 ### 2026-11-29 · Python rejects the dev certificate; the site is fine
 
 - **Hit:** a Python probe of `dev.galjido.shop` failed with `CERTIFICATE_VERIFY_FAILED ... certificate has expired`.
