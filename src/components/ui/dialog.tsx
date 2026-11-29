@@ -31,6 +31,29 @@ const DialogClose = DialogPrimitive.Close;
 
 const FullWindowOverlay = Platform.OS === 'ios' ? RNFullWindowOverlay : React.Fragment;
 
+// Web only. Opening on the title reads "title, dialog" first and then the content
+// in order. Opening on the first button read the description as part of that button.
+function dialogTitle(content: EventTarget | null) {
+  if (!(content instanceof HTMLElement)) return null;
+  const id = content.getAttribute('aria-labelledby');
+  return id ? document.getElementById(id) : null;
+}
+
+// Where focus goes when the control that opened a dialog is gone, e.g. a removed
+// cart line: the visible screen's heading rather than the top of the page.
+function screenHeading() {
+  return (
+    Array.from(document.querySelectorAll<HTMLElement>('[role="heading"][aria-level="1"]')).find(
+      (heading) => heading.getClientRects().length > 0,
+    ) ?? null
+  );
+}
+
+function focusStatic(element: HTMLElement) {
+  if (!element.hasAttribute('tabindex')) element.setAttribute('tabindex', '-1');
+  element.focus({ preventScroll: true });
+}
+
 function DialogOverlay({
   className,
   children,
@@ -119,13 +142,27 @@ function DialogContent({
             if (Platform.OS === 'web' && document.activeElement instanceof HTMLElement)
               previouslyFocused.current = document.activeElement;
             onOpenAutoFocus?.(event);
+            if (Platform.OS === 'web' && !event.defaultPrevented) {
+              const title = dialogTitle(event.target);
+              if (title) {
+                event.preventDefault();
+                focusStatic(title);
+              }
+            }
           }}
           onCloseAutoFocus={(event) => {
             onCloseAutoFocus?.(event);
+            if (event.defaultPrevented) return;
             const previous = previouslyFocused.current;
-            if (!event.defaultPrevented && previous?.isConnected) {
+            if (previous?.isConnected && previous.getClientRects().length) {
               event.preventDefault();
               previous.focus();
+              return;
+            }
+            const heading = screenHeading();
+            if (heading) {
+              event.preventDefault();
+              focusStatic(heading);
             }
           }}
           style={StyleSheet.flatten([
@@ -178,6 +215,9 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
   return (
     <DialogPrimitive.Title
       className={cn('text-foreground text-xl font-bold leading-7', className)}
+      // The dialog's top heading; sections inside it use level 3.
+      role="heading"
+      aria-level={2}
       {...props}
       children={typeof props.children === 'string' ? t(props.children) : props.children}
       // On web the primitive renders a plain DOM element, which accepts only a
