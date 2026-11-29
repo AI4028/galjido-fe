@@ -113,7 +113,7 @@ export function SegmentedControl<T extends string>({
             // One Tab stop per group: only the chosen option; arrows reach the rest.
             {...(web
               ? {
-                  focusable: selected,
+                  tabIndex: selected ? 0 : -1,
                   ...(tabs && panelId
                     ? { id: tabId(panelId, option.value), 'aria-controls': panelId }
                     : {}),
