@@ -23,6 +23,13 @@ Newest first, four lines, no stories:
 
 ---
 
+### 2026-11-29 · Exercise cart focus during a pending quote
+
+- **Hit:** A quantity button lost browser focus while the cart requested a new price.
+- **Why:** Disabling the native HTML button blurs it, even when React keeps the same node.
+- **Fix:** Keep the button focusable with `aria-disabled` and guard activation while unavailable.
+- **Rule:** Hold the cart response in the browser test and check focus during the request, after it settles, and at the quantity limit.
+
 ### 2026-11-26 · Open checkout with the label for the current mode
 
 - **Hit:** The browser check could not find “주문 확인하기” in the demo cart.

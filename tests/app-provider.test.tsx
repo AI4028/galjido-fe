@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppProvider, useApp } from '@/providers/app-provider';
 import { secrets } from '@/lib/storage';
 import * as Haptics from 'expo-haptics';
+import { AccessibilityInfo } from 'react-native';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -283,6 +284,24 @@ test('keeps the confirmed cart when a cart update fails', async () => {
   });
   expect(result.current.items).toHaveLength(1);
   expect(result.current.cart.total).toBe(2500);
+});
+
+test('a focused removal result is available to repeat without a second automatic announcement', async () => {
+  const { result } = await mount();
+  await act(() => result.current.connect('GK01', 'ABCDEFGH'));
+  route = () => ({ data: { lines: [], total: 0, summary: '' } });
+  const speech = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear();
+  try {
+    const message = '커피 삭제 완료. 장바구니가 비었어요.';
+    await act(() => result.current.updateCart([], 'cafe', () => ({ focusedMessage: message })));
+    expect(result.current.focusedNotice).toBe(message);
+    expect(result.current.notice).toBe('');
+    expect(speech).not.toHaveBeenCalled();
+    await act(() => result.current.repeat());
+    expect(speech).toHaveBeenCalledWith(message);
+  } finally {
+    speech.mockRestore();
+  }
 });
 
 test('changing language clears cart feedback even when a cart update finishes later', async () => {

@@ -70,6 +70,7 @@ export function ItemOptionsSheet({
   const [qty, setQty] = useState(() =>
     Math.max(1, Math.min(10, edit?.original.qty ?? voiceSelection(speech, []).qty)),
   );
+  const [quantityFeedback, setQuantityFeedback] = useState('');
   const [missing, setMissing] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -87,6 +88,13 @@ export function ItemOptionsSheet({
     !app.pendingSubmission;
   const blocked = app.busy || saving;
   const estimated = money(estimate(item, qty, options));
+
+  function changeQuantity(value: number) {
+    setQty(value);
+    const message = `${t(`${value}개`)}, ${t(money(estimate(item, value, options)))}`;
+    if (Platform.OS === 'web') setQuantityFeedback(message);
+    else AccessibilityInfo.announceForAccessibility(message);
+  }
 
   function focusGroup(id: string) {
     scroll.current?.scrollTo({ y: groupPositions.current[id] ?? 0 });
@@ -213,6 +221,9 @@ export function ItemOptionsSheet({
                   }}
                   accessible
                   accessibilityRole="header"
+                  accessibilityLabel={
+                    invalid ? t(`${group.name} 옵션을 선택해 주세요.`) : undefined
+                  }
                   tabIndex={-1}
                 >
                   <View className="flex-row flex-wrap items-baseline gap-x-2">
@@ -227,10 +238,7 @@ export function ItemOptionsSheet({
                     </Text>
                   </View>
                   {invalid && (
-                    <Text
-                      accessibilityRole="alert"
-                      className="text-destructive"
-                    >{`${group.name} 옵션을 선택해 주세요.`}</Text>
+                    <Text className="text-destructive">{`${group.name} 옵션을 선택해 주세요.`}</Text>
                   )}
                 </View>
                 <View
@@ -312,7 +320,12 @@ export function ItemOptionsSheet({
         </ScrollView>
         <View className="gap-2 border-t border-border pt-2">
           <Text className="font-bold">수량</Text>
-          <QuantityStepper qty={qty} onChange={setQty} disabled={blocked} />
+          <QuantityStepper qty={qty} onChange={changeQuantity} disabled={blocked} />
+          {Platform.OS === 'web' && (
+            <Text className="sr-only" aria-live="polite" aria-atomic translate={false}>
+              {quantityFeedback}
+            </Text>
+          )}
           <Button
             size="lg"
             variant={missing ? 'secondary' : 'default'}
@@ -320,11 +333,7 @@ export function ItemOptionsSheet({
             onPress={() => void save()}
           >
             <Text className="shrink text-center">
-              {missing
-                ? t(
-                    `${item.options.find((group) => group.id === missing)?.name} 옵션을 선택해 주세요.`,
-                  )
-                : `${t(`${qty}개`)} · ${t(estimated)} ${t(edit ? '수정 완료' : '담기')}`}
+              {`${t(`${qty}개`)} · ${t(estimated)} ${t(edit ? '수정 완료' : '담기')}`}
             </Text>
           </Button>
         </View>
