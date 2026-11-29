@@ -183,7 +183,7 @@ export default function Help() {
                 )}
               </>
             )}
-            {order && <Text variant="h3">{`주문 번호 ${order.orderNumber}`}</Text>}
+            {order && <Text variant="h3" aria-level={2}>{`주문 번호 ${order.orderNumber}`}</Text>}
           </CardContent>
         </Card>
       )}
@@ -246,7 +246,7 @@ export default function Help() {
                 className="mt-1 text-primary"
                 accessible={false}
               />
-              <Text variant="h4" className="flex-1" accessibilityLiveRegion="polite">
+              <Text variant="h4" aria-level={2} className="flex-1" accessibilityLiveRegion="polite">
                 {waiting ? '도움 요청을 보냈어요' : '직원이 도움 요청을 확인했어요'}
               </Text>
             </View>
@@ -274,7 +274,9 @@ export default function Help() {
       <Card className="py-4 shadow-none">
         <CardContent className="gap-3 px-4">
           <IconTile icon={MessageCircle} />
-          <Text variant="h3">직원에게 직접 문의하기</Text>
+          <Text variant="h3" aria-level={2}>
+            직원에게 직접 문의하기
+          </Text>
           <Text>급하거나 앱에서 요청하기 어렵다면 주변 직원에게 직접 말씀해 주세요.</Text>
           <Text variant="muted">
             {orderId

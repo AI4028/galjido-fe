@@ -227,7 +227,9 @@ export function MenuScreen({
           )}
           {!loading && !menu.length && (
             <View className="gap-1 rounded-2xl border border-border bg-card p-4">
-              <Text variant="h3">메뉴가 아직 없어요</Text>
+              <Text variant="h3" aria-level={2}>
+                메뉴가 아직 없어요
+              </Text>
               <Text variant="muted">매장 직원에게 주문 방법을 확인해 주세요.</Text>
             </View>
           )}

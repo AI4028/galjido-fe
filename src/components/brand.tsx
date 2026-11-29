@@ -84,7 +84,7 @@ export function EmptyState({
   return (
     <View className="items-center gap-4 rounded-3xl border border-border bg-card px-6 py-10">
       <IconTile icon={icon} />
-      <Text variant="h3" className="text-center">
+      <Text variant="h3" aria-level={2} className="text-center">
         {title}
       </Text>
       <Text className="max-w-md text-center leading-7 text-muted-foreground">{description}</Text>

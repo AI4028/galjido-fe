@@ -40,7 +40,7 @@ export function OrderingPaused() {
     <View className="gap-2 rounded-2xl border border-primary bg-secondary p-5">
       <View className="flex-row items-start gap-3">
         <Icon as={PauseCircle} size={22} className="text-primary" accessible={false} />
-        <Text variant="h4" className="flex-1" accessibilityRole="alert">
+        <Text variant="h4" aria-level={2} className="flex-1" accessibilityRole="alert">
           지금은 주문을 받지 않고 있어요
         </Text>
       </View>
@@ -96,7 +96,9 @@ export function SubmissionRecovery() {
   return (
     <Card>
       <CardContent className="gap-3 pt-6">
-        <Text variant="h3">주문 전송 결과를 확인해 주세요</Text>
+        <Text variant="h3" aria-level={2}>
+          주문 전송 결과를 확인해 주세요
+        </Text>
         <Text>
           응답을 받지 못했어도 주문이 전달되었을 수 있습니다. 중복 주문을 피하려면 기존 주문부터
           확인해 주세요.

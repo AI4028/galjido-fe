@@ -131,7 +131,7 @@ export default function Review() {
                 </View>
                 <View className="min-w-0 flex-1 gap-1">
                   <Text className="text-sm font-semibold text-primary">주문 매장</Text>
-                  <Text translate={false} variant="h3">
+                  <Text translate={false} variant="h3" aria-level={2}>
                     {(language === 'en' && app.store?.nameEn) || app.store?.name}
                   </Text>
                   {!!venueAddress(app.store, language) && (
@@ -252,7 +252,9 @@ export default function Review() {
         !locked && (
           <Card className="shadow-none">
             <CardContent className="gap-3 pt-6">
-              <Text variant="h3">제출할 장바구니가 없어요</Text>
+              <Text variant="h3" aria-level={2}>
+                제출할 장바구니가 없어요
+              </Text>
               <Text variant="muted">메뉴를 선택한 뒤 다시 확인해 주세요.</Text>
               <NavLink href="/menu">메뉴 보기</NavLink>
             </CardContent>

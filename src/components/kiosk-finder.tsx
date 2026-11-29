@@ -225,7 +225,9 @@ export function KioskFinder({ heading, compassStatus, allowCompass, onBeacon }: 
     <View className="gap-4">
       {state === 'unsupported' && (
         <View className="gap-2 rounded-2xl border border-border bg-card p-5">
-          <Text variant="h4">이 브라우저는 블루투스 신호를 읽을 수 없어요</Text>
+          <Text variant="h4" aria-level={2}>
+            이 브라우저는 블루투스 신호를 읽을 수 없어요
+          </Text>
           <Text>Android 휴대폰의 Chrome에서만 테스트할 수 있어요.</Text>
           <Text>1. Chrome 주소창에 chrome://flags 를 입력해요.</Text>
           <Text>2. Experimental Web Platform features 를 Enabled로 바꿔요.</Text>
@@ -254,7 +256,7 @@ export function KioskFinder({ heading, compassStatus, allowCompass, onBeacon }: 
           {!beacon && <Text>키오스크 신호를 찾는 중이에요. 키오스크 쪽으로 가까이 가 보세요.</Text>}
           {beacon && (
             <>
-              <Text variant="h3">{`${beacon.kioskId} 키오스크`}</Text>
+              <Text variant="h3" aria-level={2}>{`${beacon.kioskId} 키오스크`}</Text>
               <View
                 testID="kiosk-tile"
                 className={cn(

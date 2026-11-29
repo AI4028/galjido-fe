@@ -318,7 +318,9 @@ export default function Direction() {
               </View>
               {upcoming.length > 0 && (
                 <View className="gap-2">
-                  <Text variant="h4">이어서 갈 길</Text>
+                  <Text variant="h4" aria-level={2}>
+                    이어서 갈 길
+                  </Text>
                   {upcoming.map((step, index) => (
                     <SpokenGroup
                       key={`${progress.step + 1 + index}`}
@@ -396,7 +398,9 @@ export default function Direction() {
   const kioskSection =
     storeId && !store?.directoryOnly ? (
       <View key="kiosk" className={bleHeard ? 'gap-3' : 'mt-4 gap-3 border-t border-border pt-6'}>
-        <Text variant="h3">매장 안에서: 키오스크 찾기</Text>
+        <Text variant="h3" aria-level={2}>
+          매장 안에서: 키오스크 찾기
+        </Text>
         {bleScanSupported() ? (
           <>
             <Text variant="muted">

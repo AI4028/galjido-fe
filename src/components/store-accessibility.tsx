@@ -47,7 +47,9 @@ export function StoreAccessibility({ store }: { store: Store }) {
   const floorLabel = floor == null ? t('확인 필요') : t(`${floor}층`);
   return (
     <View className="gap-3">
-      <Text variant="h3">접근성 정보</Text>
+      <Text variant="h3" aria-level={2}>
+        접근성 정보
+      </Text>
       <AccessCard
         icon={Building2}
         title={`${t('층수')} · ${floorLabel}`}

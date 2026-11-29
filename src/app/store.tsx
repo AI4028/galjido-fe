@@ -119,7 +119,9 @@ export default function StoreDetails() {
                 />
               )}
               <View className="flex-row flex-wrap items-center justify-between gap-2">
-                <Text variant="h3">매장 이용 정보</Text>
+                <Text variant="h3" aria-level={2}>
+                  매장 이용 정보
+                </Text>
                 <PlaceBookmark store={store} />
               </View>
               <VenueHours store={store} />
@@ -144,7 +146,9 @@ export default function StoreDetails() {
                 <View className="h-11 w-11 items-center justify-center rounded-2xl bg-secondary">
                   <Icon as={Navigation} size={22} className="text-primary" />
                 </View>
-                <Text variant="h3">실내 이동 안내</Text>
+                <Text variant="h3" aria-level={2}>
+                  실내 이동 안내
+                </Text>
                 <Text>{knownText(store.indoorDirections)}</Text>
                 <Text variant="muted">
                   안내가 없거나 현장과 다르면 직원에게 이동 경로를 확인해 주세요.
@@ -164,7 +168,9 @@ export default function StoreDetails() {
             <CardContent className="gap-4 pt-6">
               <View className="flex-row items-center gap-3">
                 <Icon as={ShoppingBag} size={23} className="text-primary" />
-                <Text variant="h3">주문 방법</Text>
+                <Text variant="h3" aria-level={2}>
+                  주문 방법
+                </Text>
               </View>
               <Text>
                 {store.orderingMethods?.map((method) => methods[method] ?? method).join(', ') ||

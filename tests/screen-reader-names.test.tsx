@@ -1,6 +1,8 @@
 import { fireEvent, render, renderHook, screen } from '@testing-library/react-native';
+import { ShoppingBag } from 'lucide-react-native';
 import { Platform } from 'react-native';
 import { AppNavigation } from '@/components/app-navigation';
+import { EmptyState } from '@/components/brand';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { documentTitle, useDocumentTitle } from '@/lib/document-title';
 
@@ -87,4 +89,11 @@ test('each page names the browser tab after its own title', async () => {
   expect(page.title).toBe('장바구니 - 갈지도');
   await rerender({ title: '주문을 보냈어요' });
   expect(page.title).toBe('주문을 보냈어요 - 갈지도');
+});
+
+test('an empty page message is a level-2 heading right under the page title', async () => {
+  await render(
+    <EmptyState icon={ShoppingBag} title="담긴 메뉴가 없어요" description="메뉴를 담아 주세요." />,
+  );
+  expect(screen.getByRole('heading', { name: '담긴 메뉴가 없어요' }).props['aria-level']).toBe(2);
 });
