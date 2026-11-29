@@ -22,7 +22,7 @@ import { isKnown } from '@/lib/location';
 import { CallStore } from '@/components/call-store';
 
 const titles: Record<OrderStatus, string> = {
-  submitted: '주문을 보냈어요',
+  submitted: '주문 접수 대기',
   accepted: '매장에서 주문을 접수했어요',
   preparing: '메뉴를 준비하고 있어요',
   ready: '픽업 준비가 완료됐어요',
@@ -43,7 +43,7 @@ export default function OrderScreen() {
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
   const app = useApp();
   // Start from the order just placed or tracked, so the heading screen readers
-  // land on already names its status instead of a loading placeholder.
+  // land on already confirms submission instead of reading a loading placeholder.
   const known = useRef<Order | null>(null);
   known.current = app.order?.orderId === orderId ? app.order : null;
   const [order, setOrder] = useState<Order | null>(known.current);
@@ -156,7 +156,7 @@ export default function OrderScreen() {
   }
 
   return (
-    <Screen title={order ? titles[order.status] : '주문 상태'} voice={false} reading>
+    <Screen title={order ? '주문 전송 완료' : '주문 상태'} voice={false} reading>
       {store && (
         <Text translate={false} variant="muted">
           {(language === 'en' && store.nameEn) || store.name}
@@ -197,8 +197,11 @@ export default function OrderScreen() {
               )}
             </CardContent>
           </Card>
+          <View className="gap-2">
+            <Text variant="h2">{titles[order.status]}</Text>
+            <Text accessibilityLiveRegion="polite">{guidance[order.status]}</Text>
+          </View>
           <OrderProgress status={order.status} />
-          <Text accessibilityLiveRegion="polite">{guidance[order.status]}</Text>
           {order.status === 'cancelled' && order.cancelledBy === 'customer' && (
             <Text variant="muted">고객 요청으로 주문이 취소되었어요.</Text>
           )}
