@@ -23,6 +23,13 @@ Newest first, four lines, no stories:
 
 ---
 
+### 2026-11-29 · Python rejects the dev certificate; the site is fine
+
+- **Hit:** a Python probe of `dev.galjido.shop` failed with `CERTIFICATE_VERIFY_FAILED ... certificate has expired`.
+- **Why:** this machine's `certifi` bundle is old; the server's Let's Encrypt chain is valid until 2027 (`openssl s_client -showcerts`).
+- **Fix:** probed the API with curl instead.
+- **Rule:** check the chain with `openssl s_client` before reporting an expired certificate.
+
 ### 2026-11-29 · Jest reports a system font scale of 2
 
 - **Hit:** a large-text change to the search field failed 12 discovery tests with `Unable to find an element with placeholder: 매장 또는 메뉴 검색`.
