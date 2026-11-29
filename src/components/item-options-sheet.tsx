@@ -76,14 +76,15 @@ export function ItemOptionsSheet({
   const [missing, setMissing] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [confirmStoreChange, setConfirmStoreChange] = useState(false);
   const savingRef = useRef(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const groupHeaders = useRef<Record<string, ComponentRef<typeof View> | null>>({});
   const groupPositions = useRef<Record<string, number>>({});
   const name = language === 'en' ? item.nameEn || item.name : item.name;
+  const previousStoreName =
+    app.store && (language === 'en' ? app.store.nameEn || app.store.name : app.store.name);
   const orderReady =
-    !!app.connection?.kioskId &&
-    app.connection.storeId === store.storeId &&
     item.available &&
     !store.orderingPaused &&
     store.hasOrderTerminal !== false &&
@@ -114,7 +115,7 @@ export function ItemOptionsSheet({
     });
   }
 
-  async function save() {
+  async function save(changeStore = false) {
     if (savingRef.current || !orderReady || app.busy) return;
     const required = item.options.find((group) => {
       const value = options[group.id];
@@ -133,14 +134,24 @@ export function ItemOptionsSheet({
       return;
     }
     setError('');
+    const differentStore = !!app.connection && app.connection.storeId !== store.storeId;
+    if (differentStore && !changeStore) {
+      setConfirmStoreChange(true);
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
     try {
       const line = { itemId: item.id, qty, options };
       const next = edit
         ? replaceCartItem(app.items, edit.index, edit.original, line)
-        : [...app.items, line];
-      await app.updateCart(next, store.storeId);
+        : differentStore
+          ? [line]
+          : [...app.items, line];
+      // Another store's cart is replaced (its session ends once the new cart is saved).
+      if (differentStore)
+        await app.updateCart(next, store.storeId, undefined, app.connection?.sessionId);
+      else await app.updateCart(next, store.storeId);
       onClose();
     } catch (reason) {
       setError(errorMessage(reason));
@@ -176,11 +187,17 @@ export function ItemOptionsSheet({
     return false;
   }
 
+  const close = () => {
+    if (savingRef.current) return;
+    if (confirmStoreChange) setConfirmStoreChange(false);
+    else onClose();
+  };
+
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) close();
       }}
     >
       {/* The menu description is read once, after the title, instead of again with
