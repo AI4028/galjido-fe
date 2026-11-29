@@ -101,12 +101,42 @@ test('positions are smoothed over time', () => {
 test('three-board text reads well in English', () => {
   const { translate } = jest.requireActual('@/lib/i18n');
   expect(translate('보드 B: 신호 -71dBm', 'en')).toBe('Board B: signal -71 dBm');
-  expect(translate('보드 3개 위치: 키오스크까지 2.4m · 오차 약 ±0.8m', 'en')).toBe(
-    '3-board position: 2.4 m to the kiosk · about ±0.8 m',
+  expect(translate('키오스크 보드 1m 앞에서 보정 (지금 -58dBm)', 'en')).toBe(
+    'Calibrate the kiosk board from 1 m (now -58 dBm)',
   );
-  expect(translate('화살표: 보드 3개로 내 위치를 찾았어요', 'en')).toBe(
-    'Arrow: from your position (3 boards)',
-  );
+  expect(
+    translate('이 키오스크는 아직 보드 설정이 없어요. 매장 직원에게 문의해 주세요.', 'en'),
+  ).toBe("This kiosk's boards aren't set up yet. Please ask the staff.");
+});
+
+test('board spots come from the distances between the boards', () => {
+  const { spotsFromDistances, setupFromLayout } = jest.requireActual('@/lib/ble-position');
+  // 3-4-5 triangle: B 4 m ahead, C 3 m to the right of the kiosk.
+  const right = spotsFromDistances(4, 3, 5, 'right');
+  expect(right.B).toEqual({ x: 0, y: 4 });
+  expect(right.C.x).toBeCloseTo(3, 5);
+  expect(right.C.y).toBeCloseTo(0, 5);
+  expect(spotsFromDistances(4, 3, 5, 'left').C.x).toBeCloseTo(-3, 5);
+  // C 2 m ahead and 3 m right: distances 4, √13, √13.
+  const middle = spotsFromDistances(4, Math.sqrt(13), Math.sqrt(13), 'right');
+  expect(middle.C.x).toBeCloseTo(3, 5);
+  expect(middle.C.y).toBeCloseTo(2, 5);
+  // Impossible distances give nothing.
+  expect(spotsFromDistances(1, 1, 5, 'right')).toBeNull();
+  expect(spotsFromDistances(0, 3, 3, 'right')).toBeNull();
+
+  const setup = setupFromLayout({
+    ab: 4,
+    ac: 3,
+    bc: 5,
+    cSide: 'right',
+    forwardHeading: 40,
+    rssiAt1m: { a: -58, b: -61, c: -60 },
+  });
+  expect(setup.forwardHeading).toBe(40);
+  expect(setup.rssiAt1m).toEqual({ A: -58, B: -61, C: -60 });
+  expect(setup.spots.C.x).toBeCloseTo(3, 5);
+  expect(setupFromLayout(null)).toBeNull();
 });
 
 test('walking direction stands in for the compass', () => {

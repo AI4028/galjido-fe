@@ -107,19 +107,15 @@ const patterns: [RegExp, (...parts: string[]) => string][] = [
   [/^키오스크 보드: 신호 (-?\d+)dBm$/, (rssi) => `Kiosk board: signal ${rssi} dBm`],
   [/^보드 ([BC]): 신호 (-?\d+)dBm$/, (board, rssi) => `Board ${board}: signal ${rssi} dBm`],
   [/^보드 ([BC]): 신호 없음$/, (board) => `Board ${board}: no signal`],
-  [/^보드 ([BC]) 위치$/, (board) => `Board ${board} position`],
-  [/^보드 ([BC]) 오른쪽 \(m\)$/, (board) => `Board ${board} right (m)`],
-  [/^보드 ([BC]) 앞 \(m\)$/, (board) => `Board ${board} forward (m)`],
   [/^저장된 앞 방향: 나침반 (\d+)°$/, (deg) => `Saved forward direction: compass ${deg}°`],
+  [
+    /^키오스크 보드 1m 앞에서 보정 \(지금 (-?\d+)dBm\)$/,
+    (rssi) => `Calibrate the kiosk board from 1 m (now ${rssi} dBm)`,
+  ],
   [
     /^보드 ([BC]) 1m 앞에서 보정 \(지금 (-?\d+)dBm\)$/,
     (board, rssi) => `Calibrate board ${board} from 1 m (now ${rssi} dBm)`,
   ],
-  [
-    /^보드 3개 위치: 키오스크까지 ([\d.]+)m · 오차 약 ±([\d.]+)m$/,
-    (distance, error) => `3-board position: ${distance} m to the kiosk · about ±${error} m`,
-  ],
-  [/^신호 온도 (\d+)%$/, (percent) => `Signal heat ${percent}%`],
   [/^(.+) 매장 정보 보기$/, (name) => `View details for ${name}`],
   [/^(.+) 옵션 선택$/, (name) => `Choose options for ${name}`],
   [/^(.+) 옵션과 수량 수정$/, (name) => `Edit options and quantity for ${name}`],

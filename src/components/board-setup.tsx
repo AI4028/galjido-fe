@@ -7,27 +7,19 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import {
   ANCHOR_LETTERS,
-  setupProblem,
+  spotsFromDistances,
   type AnchorLetter,
+  type BoardLayout,
   type BoardSetup,
   type Position,
   type Spot,
 } from '@/lib/ble-position';
 import type { AnchorReading } from '@/lib/use-ble-scan';
 
-type Props = {
-  setup: BoardSetup;
-  onChange: (setup: BoardSetup) => void;
-  heading: number | null;
-  kioskRssi: number | null;
-  anchors: Partial<Record<AnchorLetter, AnchorReading>>;
-  now: number;
-};
-
 const HEARD_MS = 3000;
 
-/** Text field for one coordinate; keeps what is typed until it is a number. */
-function MetreField({
+/** Text field for a number of metres; keeps what is typed until it is a number. */
+export function MetreField({
   label,
   value,
   onValue,
@@ -39,7 +31,7 @@ function MetreField({
   const [text, setText] = useState(String(value));
   useEffect(() => {
     if (Number(text) !== value) setText(String(value));
-    // Only follow outside changes (e.g. a loaded setup), not every keystroke.
+    // Only follow outside changes (e.g. a loaded layout), not every keystroke.
   }, [value]);
   return (
     <View className="flex-1 gap-1">
@@ -58,28 +50,32 @@ function MetreField({
   );
 }
 
+type FormProps = {
+  layout: BoardLayout;
+  onChange: (layout: BoardLayout) => void;
+  heading: number | null;
+  kioskRssi: number | null;
+  anchors: Partial<Record<AnchorLetter, AnchorReading>>;
+  now: number;
+};
+
 /**
- * Setup for three-board finding: where boards B and C stand (metres from the
- * kiosk board; "forward" = toward board B), the compass direction of forward,
- * and a 1 m calibration for each position board.
+ * Staff setup for three-board finding: distances between the boards, which
+ * side board C is on, the compass direction from the kiosk to board B, and a
+ * 1 m calibration for each board. Customers never see this.
  */
-export function BoardSetupPanel({ setup, onChange, heading, kioskRssi, anchors, now }: Props) {
+export function BoardLayoutForm({ layout, onChange, heading, kioskRssi, anchors, now }: FormProps) {
   const heard = (letter: AnchorLetter) => {
     const reading = anchors[letter];
     return reading && now - reading.lastSeenAt < HEARD_MS ? reading : null;
   };
-  const problem = setupProblem(setup);
-  const setSpot = (letter: AnchorLetter, spot: Spot) =>
-    onChange({ ...setup, spots: { ...setup.spots, [letter]: spot } });
+  const spots = spotsFromDistances(layout.ab, layout.ac, layout.bc, layout.cSide);
+  const set = (changes: Partial<BoardLayout>) => onChange({ ...layout, ...changes });
+  const calibrate = (board: 'a' | 'b' | 'c', rssi: number) =>
+    set({ rssiAt1m: { ...layout.rssiAt1m, [board]: Math.round(rssi) } });
 
   return (
-    <View className="gap-4 rounded-2xl border border-border bg-card p-5">
-      <Text variant="h4">보드 3개 설정</Text>
-      <Text>
-        키오스크 보드를 기준(0, 0)으로 해요. 키오스크에서 보드 B 쪽이 '앞'이에요. 보드 위치를 줄자로
-        재서 미터로 적어 주세요.
-      </Text>
-
+    <View className="gap-5">
       <View className="gap-1">
         <Text testID="board-heard-A">
           {kioskRssi != null
@@ -98,75 +94,90 @@ export function BoardSetupPanel({ setup, onChange, heading, kioskRssi, anchors, 
         })}
       </View>
 
-      {ANCHOR_LETTERS.map((letter) => (
-        <View key={letter} className="gap-2">
-          <Text className="font-bold">{`보드 ${letter} 위치`}</Text>
-          <View className="flex-row gap-3">
-            <MetreField
-              label={`보드 ${letter} 오른쪽 (m)`}
-              value={setup.spots[letter].x}
-              onValue={(x) => setSpot(letter, { ...setup.spots[letter], x })}
-            />
-            <MetreField
-              label={`보드 ${letter} 앞 (m)`}
-              value={setup.spots[letter].y}
-              onValue={(y) => setSpot(letter, { ...setup.spots[letter], y })}
-            />
-          </View>
+      <View className="gap-2">
+        <Text className="font-bold">1. 보드 사이 거리 (m)</Text>
+        <Text variant="muted">줄자로 보드와 보드 사이를 직선으로 재 주세요.</Text>
+        <View className="flex-row gap-3">
+          <MetreField label="키오스크–B" value={layout.ab} onValue={(ab) => set({ ab })} />
+          <MetreField label="키오스크–C" value={layout.ac} onValue={(ac) => set({ ac })} />
+          <MetreField label="B–C" value={layout.bc} onValue={(bc) => set({ bc })} />
         </View>
-      ))}
-      <Text variant="muted">왼쪽과 뒤쪽은 음수로 적어요. 예: 왼쪽 2m는 -2.</Text>
+      </View>
 
       <View className="gap-2">
-        <Text className="font-bold">앞 방향</Text>
-        <Text testID="board-forward">
-          {setup.forwardHeading != null
-            ? `저장된 앞 방향: 나침반 ${setup.forwardHeading}°`
-            : '앞 방향이 아직 없어요.'}
-        </Text>
+        <Text className="font-bold">2. 보드 C는 어느 쪽인가요?</Text>
+        <Text variant="muted">키오스크 보드 앞에 서서 보드 B를 바라볼 때</Text>
+        <View className="flex-row gap-3">
+          {(['left', 'right'] as const).map((side) => (
+            <Button
+              key={side}
+              className="flex-1"
+              variant={layout.cSide === side ? 'default' : 'outline'}
+              accessibilityState={{ selected: layout.cSide === side }}
+              onPress={() => set({ cSide: side })}
+            >
+              <Text>{side === 'left' ? '왼쪽' : '오른쪽'}</Text>
+            </Button>
+          ))}
+        </View>
+      </View>
+
+      <View className="gap-2">
+        <Text className="font-bold">3. 앞 방향 (키오스크 → 보드 B)</Text>
+        <Text testID="board-forward">{`저장된 앞 방향: 나침반 ${layout.forwardHeading}°`}</Text>
         <Button
           variant="outline"
           disabled={heading == null}
-          onPress={() =>
-            heading != null && onChange({ ...setup, forwardHeading: Math.round(heading) })
-          }
+          onPress={() => heading != null && set({ forwardHeading: Math.round(heading) })}
         >
           <Icon as={Compass} size={19} className="text-primary" accessible={false} />
           <Text>키오스크 앞에서 보드 B 쪽을 보고 저장</Text>
         </Button>
+        {heading == null && (
+          <Text variant="muted">
+            나침반이 없어요. 나침반을 허용하거나 휴대폰을 8자로 움직여 주세요.
+          </Text>
+        )}
       </View>
 
       <View className="gap-2">
-        <Text className="font-bold">거리 보정</Text>
+        <Text className="font-bold">4. 거리 보정 (각 보드 1m 앞에서)</Text>
+        <Button
+          variant="outline"
+          disabled={kioskRssi == null}
+          onPress={() => kioskRssi != null && calibrate('a', kioskRssi)}
+        >
+          <Text>{`키오스크 보드 1m 앞에서 보정 (지금 ${layout.rssiAt1m.a}dBm)`}</Text>
+        </Button>
         {ANCHOR_LETTERS.map((letter) => {
           const reading = heard(letter);
+          const board = letter === 'B' ? 'b' : 'c';
           return (
             <Button
               key={letter}
               variant="outline"
               disabled={!reading}
-              onPress={() =>
-                reading &&
-                onChange({
-                  ...setup,
-                  rssiAt1m: { ...setup.rssiAt1m, [letter]: Math.round(reading.rssi) },
-                })
-              }
+              onPress={() => reading && calibrate(board, reading.rssi)}
             >
-              <Text>{`보드 ${letter} 1m 앞에서 보정 (지금 ${setup.rssiAt1m[letter]}dBm)`}</Text>
+              <Text>{`보드 ${letter} 1m 앞에서 보정 (지금 ${layout.rssiAt1m[board]}dBm)`}</Text>
             </Button>
           );
         })}
       </View>
 
-      {problem === 'boards-in-line' && (
+      {spots ? (
+        <BoardMap
+          setup={{
+            spots,
+            forwardHeading: layout.forwardHeading,
+            rssiAt1m: { A: layout.rssiAt1m.a, B: layout.rssiAt1m.b, C: layout.rssiAt1m.c },
+          }}
+          position={null}
+        />
+      ) : (
         <Text accessibilityRole="alert">
-          보드가 너무 가깝거나 한 줄에 있어요. 보드 3개를 1m 이상 떨어진 삼각형 모양으로 놓아
-          주세요.
+          이 거리로는 삼각형을 만들 수 없어요. 세 거리를 다시 재 주세요.
         </Text>
-      )}
-      {problem === 'no-forward' && (
-        <Text accessibilityRole="alert">앞 방향을 저장하면 보드 3개 모드를 쓸 수 있어요.</Text>
       )}
     </View>
   );
