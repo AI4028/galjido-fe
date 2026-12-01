@@ -209,20 +209,12 @@ function useAppState(path: string) {
   const pendingToken = useRef<{ base: string; promise: Promise<string> } | null>(null);
   const demo = process.env.EXPO_PUBLIC_DEMO_MODE === 'true';
   const speechRevision = useRef(0);
-  const announce = useCallback(
-    (result: FeedbackMessage, scope?: typeof cartScope, readAloud = false) => {
-      if (scope && scope !== activeScope.current) return;
-      setFeedback({ message: result, scope });
-      const atFocus = typeof result !== 'string';
-      const message = translate(
-        atFocus ? result.focusedMessage : result,
-        settings.language ?? 'ko',
-      );
-      if (!atFocus && Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(message);
-      if (!settings.speech && !readAloud) return;
+  /** Speaks a translated message aloud; a native screen reader reads it instead. */
+  const speak = useCallback(
+    (message: string) => {
       if (Platform.OS === 'web' && !globalThis.speechSynthesis) return;
       const revision = ++speechRevision.current;
-      async function speak() {
+      async function run() {
         if (Platform.OS !== 'web' && (await AccessibilityInfo.isScreenReaderEnabled())) return;
         if (revision !== speechRevision.current) return;
         await Speech.stop();
@@ -232,9 +224,36 @@ function useAppState(path: string) {
             rate: 0.95,
           });
       }
-      void speak().catch(() => {}); // The live text remains available if speech is unsupported.
+      void run().catch(() => {}); // The text stays on screen if speech is unsupported.
     },
-    [settings.speech, settings.language],
+    [settings.language],
+  );
+  /** A status message: shown in the notice banner, and spoken if speech is on (or `always`). */
+  const announce = useCallback(
+    (result: FeedbackMessage, scope?: typeof cartScope, always = false) => {
+      if (scope && scope !== activeScope.current) return;
+      setFeedback({ message: result, scope });
+      const atFocus = typeof result !== 'string';
+      const message = translate(
+        atFocus ? result.focusedMessage : result,
+        settings.language ?? 'ko',
+      );
+      if (!atFocus && Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(message);
+      if (settings.speech || always) speak(message);
+    },
+    [settings.speech, settings.language, speak],
+  );
+  /**
+   * Reads text that is already on the screen. It is not a status, so it doesn't
+   * go in the notice banner, which would otherwise follow the user to every tab.
+   */
+  const readAloud = useCallback(
+    (text: string) => {
+      const message = translate(text, settings.language ?? 'ko');
+      if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(message);
+      speak(message);
+    },
+    [settings.language, speak],
   );
   const report = useCallback((error: unknown) => announce(errorMessage(error)), [announce]);
   async function exclusive<T>(action: () => Promise<T>): Promise<T> {
@@ -784,7 +803,7 @@ function useAppState(path: string) {
     notice,
     focusedNotice,
     announce,
-    readAloud: (message: string) => announce(message, undefined, true),
+    readAloud,
     /** Clear the notice banner if it still shows `message` (e.g. when a screen is left). */
     clearNotice: (message: FeedbackMessage) =>
       setFeedback((current) => (current?.message === message ? undefined : current)),
