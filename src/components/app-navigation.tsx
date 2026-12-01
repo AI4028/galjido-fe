@@ -74,8 +74,7 @@ export function AppNavigation() {
               <Text
                 variant="small"
                 className={cn(
-                  'text-center leading-4',
-                  path.startsWith('/settings') ? 'text-xs' : 'text-sm',
+                  'text-center text-sm leading-4',
                   active === href ? 'font-bold text-primary' : 'font-medium text-foreground',
                 )}
               >
