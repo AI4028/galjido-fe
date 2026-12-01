@@ -76,7 +76,6 @@ export default function Direction() {
   const [routeAttempt, setRouteAttempt] = useState(0);
   const [routeRetrying, setRouteRetrying] = useState(false);
   const routeRetries = useRef(0);
-  const [manualArrival, setManualArrival] = useState(false);
   const [bleHeard, setBleHeard] = useState(false);
   const lastSpoken = useRef({ key: '', at: 0 });
   const arrivedOnce = useRef(false);
@@ -227,7 +226,6 @@ export default function Direction() {
 
   const radius = arrivalRadius(fix?.accuracy);
   const arrived =
-    manualArrival ||
     (!!fix && !!venue && distanceM(fix, venue) <= radius) ||
     (!!progress && progress.remainingM <= radius && progress.offRouteM < 30);
   const instruction = route && progress ? currentInstruction(route.steps, progress) : null;
@@ -379,17 +377,6 @@ export default function Direction() {
               <Text>지금 안내 듣기</Text>
             </Button>
           )}
-          {!arrived && (instruction || straight) && (
-            <Button variant="outline" onPress={() => setManualArrival(true)}>
-              <Text>근처에 도착했어요</Text>
-            </Button>
-          )}
-          {venue && (
-            <Text variant="muted">
-              차도와 계단에 주의하고, 입구는 매장 안내나 직원에게 확인해 주세요.
-            </Text>
-          )}
-          {route && <Text variant="muted">경로 제공: 길동무</Text>}
         </>
       )}
     </View>

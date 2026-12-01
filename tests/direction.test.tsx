@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import {
   bearingDeg,
@@ -99,11 +99,15 @@ jest.mock('expo-haptics', () => ({
   notificationAsync: jest.fn().mockResolvedValue(undefined),
   NotificationFeedbackType: { Success: 'success' },
 }));
+// `mockWalkTo` moves the phone to a new GPS fix.
+let mockWalkTo: (position: { lat: number; lng: number }) => void = () => {};
 jest.mock('expo-location', () => ({
   Accuracy: { High: 4 },
   requestForegroundPermissionsAsync: jest.fn().mockResolvedValue({ status: 'granted' }),
   watchPositionAsync: jest.fn(async (_options: unknown, callback: (r: unknown) => void) => {
-    callback({ coords: { latitude: 35.2272, longitude: 126.8433, accuracy: 5 } });
+    mockWalkTo = ({ lat, lng }) =>
+      callback({ coords: { latitude: lat, longitude: lng, accuracy: 5 } });
+    mockWalkTo({ lat: 35.2272, lng: 126.8433 });
     return { remove: jest.fn() };
   }),
 }));
@@ -203,7 +207,12 @@ test('walks the route turn by turn: current step, what comes next, and announcem
   // This test device can't read Bluetooth, so it says so instead of a scanner.
   expect(screen.getByText(/키오스크 블루투스 신호를 읽을 수 없어요/)).toBeTruthy();
 
-  await fireEvent.press(screen.getByText('근처에 도착했어요'));
+  // Arrival comes from GPS alone: no "I'm nearby" button, and no closing notes
+  // for the screen reader to wade through.
+  expect(screen.queryByText('근처에 도착했어요')).toBeNull();
+  expect(screen.queryByText(/차도와 계단에 주의하고/)).toBeNull();
+  expect(screen.queryByText(/경로 제공/)).toBeNull();
+  await act(async () => mockWalkTo(venue));
   expect(screen.getByTestId('route-arrived')).toBeTruthy();
   expect(mockApp.announce).toHaveBeenLastCalledWith(
     '매장 근처에 도착했어요. 입구는 매장 안내나 직원에게 확인해 주세요.',
