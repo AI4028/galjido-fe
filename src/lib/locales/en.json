@@ -976,7 +976,7 @@
   "블루투스 또는 위치 권한이 거부됐어요. Chrome 설정에서 허용한 뒤 다시 시도해 주세요.": "Bluetooth or location permission was denied. Allow it in Chrome settings and try again.",
   "블루투스 검색을 시작하지 못했어요. 블루투스와 위치가 켜져 있는지 확인해 주세요.": "Couldn't start the Bluetooth search. Check that Bluetooth and location are on.",
   "매장 신호 찾기": "Search for the store signal",
-  "키오스크 신호를 찾는 중이에요. 키오스크 쪽으로 가까이 가 보세요.": "Searching for the kiosk signal. Try moving closer to the kiosk.",
+  "매장 신호를 찾는 중이에요. 매장 쪽으로 가까이 가 보세요.": "Searching for store signal. Try moving closer to the store.",
   "신호 없음": "No signal",
   "나침반 없음": "No compass",
   "나침반 기다리는 중": "Waiting for the compass",

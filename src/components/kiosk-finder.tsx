@@ -253,7 +253,7 @@ export function KioskFinder({ heading, compassStatus, allowCompass, onBeacon }: 
 
       {state === 'scanning' && (
         <View className="items-center gap-3 rounded-3xl bg-card p-6">
-          {!beacon && <Text>키오스크 신호를 찾는 중이에요. 키오스크 쪽으로 가까이 가 보세요.</Text>}
+          {!beacon && <Text>매장 신호를 찾는 중이에요. 매장 쪽으로 가까이 가 보세요.</Text>}
           {beacon && (
             <>
               <Text variant="h3" aria-level={2}>{`${beacon.kioskId} 키오스크`}</Text>
