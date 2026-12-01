@@ -639,3 +639,19 @@ test('an unreadable successful submission stays recoverable without a second ord
   expect(result.current.order?.orderId).toBe('o1');
   expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/order'))).toHaveLength(1);
 });
+
+test('reading page text aloud speaks it without leaving a notice on every tab', async () => {
+  const { result } = await mount();
+  const speech = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear();
+  try {
+    const text = 'GIST 카페 (데모). 1층. 입구 단차 · 확인 필요';
+    await act(async () => result.current.readAloud(text));
+    expect(speech).toHaveBeenCalledWith(text);
+    await waitFor(() =>
+      expect(require('expo-speech').speak).toHaveBeenCalledWith(text, expect.anything()),
+    );
+    expect(result.current.notice).toBe('');
+  } finally {
+    speech.mockRestore();
+  }
+});
