@@ -206,6 +206,9 @@ test('walks the route turn by turn: current step, what comes next, and announcem
   );
   // This test device can't read Bluetooth, so it says so instead of a scanner.
   expect(screen.getByText(/키오스크 블루투스 신호를 읽을 수 없어요/)).toBeTruthy();
+  expect(screen.getByText('매장까지 자세한 길 안내')).toBeTruthy();
+  // The header's back button is enough; no second "back to directions" link.
+  expect(screen.queryByText('길 안내로 돌아가기')).toBeNull();
 
   // Arrival comes from GPS alone: no "I'm nearby" button, and no closing notes
   // for the screen reader to wade through.

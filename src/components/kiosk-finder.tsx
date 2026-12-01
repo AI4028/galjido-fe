@@ -247,7 +247,7 @@ export function KioskFinder({ heading, compassStatus, allowCompass, onBeacon }: 
       {(state === 'idle' || state === 'denied' || state === 'failed') && (
         <Button variant="default" onPress={() => void begin()}>
           <Icon as={Bluetooth} size={19} className="text-primary-foreground" accessible={false} />
-          <Text>키오스크 신호 찾기 시작</Text>
+          <Text>매장 신호 찾기</Text>
         </Button>
       )}
 

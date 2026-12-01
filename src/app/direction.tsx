@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { Problem } from '@/components/feedback';
 import { KioskFinder } from '@/components/kiosk-finder';
-import { NavLink, Screen } from '@/components/screen';
+import { Screen } from '@/components/screen';
 import { SpokenGroup } from '@/components/spoken-group';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -386,20 +386,15 @@ export default function Direction() {
     storeId && !store?.directoryOnly ? (
       <View key="kiosk" className={bleHeard ? 'gap-3' : 'mt-4 gap-3 border-t border-border pt-6'}>
         <Text variant="h3" aria-level={2}>
-          매장 안에서: 키오스크 찾기
+          매장까지 자세한 길 안내
         </Text>
         {bleScanSupported() ? (
-          <>
-            <Text variant="muted">
-              매장 가까이 오면 키오스크의 블루투스 신호로 방향과 거리를 안내해요.
-            </Text>
-            <KioskFinder
-              heading={heading}
-              compassStatus={compassStatus}
-              allowCompass={allowCompass}
-              onBeacon={setBleHeard}
-            />
-          </>
+          <KioskFinder
+            heading={heading}
+            compassStatus={compassStatus}
+            allowCompass={allowCompass}
+            onBeacon={setBleHeard}
+          />
         ) : (
           <Text variant="muted">
             이 기기에서는 키오스크 블루투스 신호를 읽을 수 없어요. 매장에 도착하면 직원에게 키오스크
@@ -419,16 +414,6 @@ export default function Direction() {
       {!storeId && <Text>안내할 매장을 먼저 선택해 주세요.</Text>}
       {/* Keyed so the kiosk finder keeps scanning when it moves to the top. */}
       {bleHeard ? [kioskSection, routeSection] : [routeSection, kioskSection]}
-      {storeId && (
-        <NavLink
-          href={{
-            pathname: '/guide',
-            params: directoryPlace ? { storeId, name, lat, lng } : { storeId },
-          }}
-        >
-          길 안내로 돌아가기
-        </NavLink>
-      )}
     </Screen>
   );
 }
