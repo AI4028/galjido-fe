@@ -515,3 +515,7 @@ A `@jest-environment jsdom` docblock fails before any test runs: the React Nativ
 ### 2026-11-24 · Walk to the venue inside the app
 
 Directions no longer open Kakao Maps or Google Maps. `/direction` asks our backend for a walking route (`GET /route/walk`, which proxies 길동무/Gildongmu because its API sends no CORS headers) and shows the current step and the steps after it. Leaving the line for two fixes in a row asks for a new route, at most every 20 s. Without a route it falls back to the straight-line arrow. Once the kiosk's Bluetooth signal is heard, the kiosk finder moves to the top and speaks instead of the route.
+
+### 2026-12-02 · Exercise guidance with a changing provider and a mounted, blurred screen
+
+A fixed app mock hid the banner clearing immediately after an announcement. The directions and kiosk tests now render the banner through a stateful provider and check it before and after changing focus. The offline test advances beyond the retry delays while the screen stays mounted.

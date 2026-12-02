@@ -1,3 +1,4 @@
+import { useGuidanceNotice } from '@/lib/use-guidance-notice';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -73,9 +74,7 @@ export default function Direction() {
   const [route, setRoute] = useState<WalkRoute | null>(null);
   const [routeState, setRouteState] = useState<RouteState>('waiting');
   const [routeFrom, setRouteFrom] = useState<Position | null>(null);
-  const [routeAttempt, setRouteAttempt] = useState(0);
   const [routeRetrying, setRouteRetrying] = useState(false);
-  const routeRetries = useRef(0);
   const [bleHeard, setBleHeard] = useState(false);
   const lastSpoken = useRef({ key: '', at: 0 });
   const arrivedOnce = useRef(false);
@@ -103,26 +102,7 @@ export default function Direction() {
     };
   }, [storeId, directoryPlace, app.api, app.store]);
 
-  // The page stays mounted under other tabs: pause GPS, re-routing and speech
-  // there, and take this page's last announcement off the shared banner.
-  const [focused, setFocused] = useState(true);
-  const lastAnnounced = useRef<string | null>(null);
-  useFocusEffect(
-    useCallback(() => {
-      setFocused(true);
-      return () => {
-        setFocused(false);
-        if (lastAnnounced.current) app.clearNotice(lastAnnounced.current);
-      };
-    }, [app]),
-  );
-  const say = useCallback(
-    (text: string) => {
-      lastAnnounced.current = text;
-      app.announce(text);
-    },
-    [app],
-  );
+  const { focused, say } = useGuidanceNotice();
 
   useEffect(() => {
     if (!store?.location || !focused) return;
@@ -165,49 +145,49 @@ export default function Direction() {
     if (fix && venue && !routeFrom) setRouteFrom({ lat: fix.lat, lng: fix.lng });
   }, [fix, venue, routeFrom]);
 
-  // A new start, venue or language gets the full set of retries again.
-  useEffect(() => {
-    routeRetries.current = 0;
-  }, [routeFrom, venue, language]);
+  // Each focused visit owns its requests and retry timer, including during tab changes.
+  useFocusEffect(
+    useCallback(() => {
+      if (!routeFrom || !venue) return;
+      let active = true;
+      let retries = 0;
+      let timer: ReturnType<typeof setTimeout> | undefined;
 
-  useEffect(() => {
-    if (!routeFrom || !venue) return;
-    let active = true;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    lastRouteAt.current = Date.now();
-    // While re-routing or retrying, the old route or the arrow stays on screen.
-    setRouteState((current) =>
-      current === 'ready' || current === 'unavailable' ? current : 'loading',
-    );
-    Promise.resolve()
-      .then(() => app.api.walkRoute(routeFrom, venue, language))
-      .then((next) => {
-        if (!active) return;
-        setRouteRetrying(false);
-        if (next.status === 'ok' && next.steps.length) {
-          stepFloor.current = 0;
-          offRoute.current = 0;
-          setRoute(next);
-          setRouteState('ready');
-        } else {
-          setRoute(null);
-          setRouteState('unavailable');
+      const fetchRoute = async () => {
+        lastRouteAt.current = Date.now();
+        try {
+          const next = await app.api.walkRoute(routeFrom, venue, language);
+          if (!active) return;
+          setRouteRetrying(false);
+          if (next.status === 'ok' && next.steps.length) {
+            stepFloor.current = 0;
+            offRoute.current = 0;
+            setRoute(next);
+            setRouteState('ready');
+          } else {
+            setRoute(null);
+            setRouteState('unavailable');
+          }
+        } catch {
+          if (!active) return;
+          setRouteState((current) => (current === 'ready' ? current : 'unavailable'));
+          const delay = ROUTE_RETRY_MS[retries++];
+          setRouteRetrying(delay !== undefined);
+          if (delay !== undefined) timer = setTimeout(fetchRoute, delay);
         }
-      })
-      .catch(() => {
-        if (!active) return;
-        setRouteState((current) => (current === 'ready' ? current : 'unavailable'));
-        const delay = ROUTE_RETRY_MS[routeRetries.current];
-        setRouteRetrying(delay !== undefined);
-        if (delay === undefined) return;
-        routeRetries.current++;
-        retry = setTimeout(() => setRouteAttempt((attempt) => attempt + 1), delay);
-      });
-    return () => {
-      active = false;
-      if (retry !== undefined) clearTimeout(retry);
-    };
-  }, [routeFrom, venue, language, app.api, routeAttempt]);
+      };
+
+      setRouteRetrying(false);
+      setRouteState((current) =>
+        current === 'ready' || current === 'unavailable' ? current : 'loading',
+      );
+      void fetchRoute();
+      return () => {
+        active = false;
+        clearTimeout(timer);
+      };
+    }, [routeFrom, venue, language, app.api]),
+  );
 
   const progress = route && fix ? routeProgress(route.steps, fix, stepFloor.current) : null;
   useEffect(() => {
@@ -255,7 +235,11 @@ export default function Direction() {
           : null;
 
   useEffect(() => {
-    if (!focused || !speech || speech.key === lastSpoken.current.key) return;
+    if (!focused) {
+      lastSpoken.current = { key: '', at: 0 };
+      return;
+    }
+    if (!speech || speech.key === lastSpoken.current.key) return;
     const now = Date.now();
     const turned = lastSpoken.current.key.split('|')[0] !== speech.key.split('|')[0];
     if (!speech.urgent && !turned && now - lastSpoken.current.at < ANNOUNCE_EVERY_MS) return;
