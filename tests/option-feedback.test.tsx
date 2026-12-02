@@ -16,7 +16,6 @@ jest.mock('@/components/ui/dialog', () => {
     DialogTitle: Text,
   };
 });
-jest.mock('@/components/voice-controls', () => ({ VoiceControls: () => null }));
 const mockAnnounce = jest.fn();
 const mockUpdateCart = jest.fn();
 let mockSessionId = 'original-session';
