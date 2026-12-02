@@ -79,7 +79,6 @@ export default function Review() {
             : '주문을 보내고 매장에서 결제해 주세요.'
           : undefined
       }
-      voice={false}
       reading
       footer={
         app.items.length > 0 && app.connection && !recovering ? (

@@ -68,8 +68,6 @@ type Settings = {
   contrast: boolean;
   largeText: boolean;
   textSize?: import('@/lib/text-size').TextSize;
-  speech: boolean;
-  voiceInput?: boolean;
   vibration?: boolean;
   orderAlerts?: boolean;
   locateOnStart?: boolean;
@@ -85,8 +83,6 @@ const initialSettings: Settings = {
   ),
   contrast: false,
   largeText: false,
-  speech: false,
-  voiceInput: false,
   locateOnStart: false,
 };
 const emptyCart: Cart = { lines: [], summary: '', total: 0 };
@@ -115,20 +111,20 @@ function useAppState(path: string) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [cart, setCart] = useState<Cart>(emptyCart);
   const [order, setOrder] = useState<Order | null>(null);
-  const cartScope = useMemo(
+  const noticeScope = useMemo(
     () => ({ path, language: settings.language }),
     [path, settings.language],
   );
-  const activeScope = useRef(cartScope);
+  const activeScope = useRef(noticeScope);
   useLayoutEffect(() => {
-    activeScope.current = cartScope;
-  }, [cartScope]);
+    activeScope.current = noticeScope;
+  }, [noticeScope]);
   const [feedback, setFeedback] = useState<{
     message: FeedbackMessage;
-    scope?: typeof cartScope;
+    scope: typeof noticeScope;
   }>();
   const currentFeedback =
-    feedback && (!feedback.scope || feedback.scope === cartScope) ? feedback.message : '';
+    feedback?.scope === noticeScope ? feedback.message : '';
   const notice = typeof currentFeedback === 'string' ? currentFeedback : '';
   const focusedNotice = typeof currentFeedback === 'object' ? currentFeedback.focusedMessage : '';
   const [pendingSubmission, setPendingSubmission] = useState<string | null>(null);
@@ -228,10 +224,10 @@ function useAppState(path: string) {
     },
     [settings.language],
   );
-  /** A status message: shown in the notice banner, and spoken if speech is on (or `always`). */
+  /** Status feedback belongs to the screen visit that initiated the action. */
   const announce = useCallback(
-    (result: FeedbackMessage, scope?: typeof cartScope, always = false) => {
-      if (scope && scope !== activeScope.current) return;
+    (result: FeedbackMessage, scope = noticeScope, always = false) => {
+      if (scope !== activeScope.current) return;
       setFeedback({ message: result, scope });
       const atFocus = typeof result !== 'string';
       const message = translate(
@@ -239,9 +235,9 @@ function useAppState(path: string) {
         settings.language ?? 'ko',
       );
       if (!atFocus && Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(message);
-      if (settings.speech || always) speak(message);
+      if (always) speak(message);
     },
-    [settings.speech, settings.language, speak],
+    [noticeScope, settings.language, speak],
   );
   /**
    * Reads text that is already on the screen. It is not a status, so it doesn't
@@ -415,7 +411,8 @@ function useAppState(path: string) {
     AsyncStorage.getItem('galjido.settings')
       .then((raw) => {
         if (raw) {
-          const saved = JSON.parse(raw) as Settings;
+          const { speech: _speech, voiceInput: _voiceInput, ...saved } = JSON.parse(raw) as
+            Settings & { speech?: boolean; voiceInput?: boolean };
           normalizeBase(saved.apiBase);
           settingsRef.current = {
             ...initialSettings,
@@ -426,10 +423,6 @@ function useAppState(path: string) {
               Platform.OS !== 'web',
             ),
             language: saved.language === 'en' ? 'en' : 'ko',
-            // Voice commands and spoken guidance were removed from settings; keep
-            // them off for people who had turned them on before.
-            speech: false,
-            voiceInput: false,
           };
           setSettings(settingsRef.current);
         }
@@ -528,13 +521,14 @@ function useAppState(path: string) {
             if (event.type === 'cart') return;
             if (event.type === 'help_resolved') {
               setHelpState('acknowledged');
-              announce('직원이 도움 요청을 확인했습니다. 실제 도움은 직원에게 확인해 주세요.');
+              announce('직원이 도움 요청을 확인했습니다. 실제 도움은 직원에게 확인해 주세요.', activeScope.current);
             }
             if (event.type === 'ordering')
               announce(
                 event.orderingPaused
                   ? '매장에서 휴대폰 주문을 잠시 멈췄어요. 카운터나 직원에게 주문할 수 있어요.'
                   : '휴대폰 주문을 다시 받고 있어요.',
+                activeScope.current,
               );
             sync();
           },
@@ -646,7 +640,7 @@ function useAppState(path: string) {
       }
       setItems(next);
       setCart(result);
-      announce(successMessage(result), cartScope);
+      announce(successMessage(result), noticeScope);
       if (previous && previous.sessionId !== active.sessionId) {
         // The new cart is durable. A failed kiosk release must never undo it.
         await api.end(previous.sessionId, device).catch(report);
@@ -706,7 +700,7 @@ function useAppState(path: string) {
       }
       announce(
         `주문 ${placed.orderNumber}번을 전송했습니다. 매장 접수를 기다려 주세요.`,
-        cartScope,
+        noticeScope,
       );
       await rememberOrder(placed);
       return placed;
@@ -744,10 +738,6 @@ function useAppState(path: string) {
         }
         settingsRef.current = next;
         setSettings(next);
-        if (previous.speech && !next.speech) {
-          speechRevision.current++;
-          await Speech.stop().catch(() => {});
-        }
       });
     settingsQueue.current = task;
     return task;
@@ -818,7 +808,7 @@ function useAppState(path: string) {
         focusedNotice ||
           notice ||
           '갈지도에 오신 것을 환영합니다. 매장을 선택하고 메뉴를 살펴보세요.',
-        feedback?.scope === cartScope ? cartScope : undefined,
+        feedback?.scope === noticeScope ? noticeScope : undefined,
         true,
       ),
     help: async () =>

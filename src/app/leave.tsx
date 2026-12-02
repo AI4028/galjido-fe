@@ -17,7 +17,7 @@ export default function Leave() {
   const target = storeId ? { pathname: '/menu' as const, params: { storeId } } : ('/' as const);
 
   return (
-    <Screen title="매장을 바꿀까요?" reading voice={false}>
+    <Screen title="매장을 바꿀까요?" reading>
       <SubmissionRecovery />
       {!!error && <Problem message={error} />}
       {!app.pendingSubmission && app.connection && (

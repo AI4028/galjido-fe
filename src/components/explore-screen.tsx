@@ -55,7 +55,9 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
   // buttons: the field gets its own line, and at the app's own large sizes (where
   // "검색" was cut off) a shorter placeholder.
   const appTextScale = useContext(TextScaleContext);
-  const largeText = appTextScale * fontScale > 1.3;
+  const scale = appTextScale * fontScale;
+  const largeText = scale > 1.3;
+  const controlIconSize = Math.min(40, Math.round(24 * scale));
   const [submitted, setSubmitted] = useState('');
   useEffect(() => {
     if (Platform.OS !== 'web' || searchOpen || !focusAfterSearch.current) return;
@@ -288,14 +290,32 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
   }
   const notice =
     !noticeDismissed && (!!locationMessage || (failed && !placeError)) ? (
-      <View className="flex-row flex-wrap items-center gap-1 rounded-2xl border border-border bg-card p-2">
-        <Text
-          variant="small"
-          className="min-w-0 flex-1 px-2 font-normal"
-          accessibilityLiveRegion="polite"
-        >
-          {locationMessage || '주문 연결 불가'}
-        </Text>
+      <View className="gap-2 rounded-2xl border border-border bg-card p-2">
+        <View className="flex-row items-start gap-2">
+          <Text
+            variant="small"
+            className="min-w-0 flex-1 px-2 font-normal"
+            accessibilityLiveRegion="polite"
+          >
+            {locationMessage || '주문 연결 불가'}
+          </Text>
+          <Button
+            variant="outline"
+            size="icon"
+            accessibilityLabel="알림 닫기"
+            onPress={() => {
+              setNoticeDismissed(true);
+              setLocationMessage('');
+            }}
+          >
+            <Icon
+              as={X}
+              size={controlIconSize}
+              className="text-muted-foreground"
+              accessible={false}
+            />
+          </Button>
+        </View>
         {!!locationMessage && !position && (
           <View className="w-full flex-row flex-wrap gap-2">
             <Button variant="outline" onPress={openSearch}>
@@ -307,19 +327,19 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
             <Button variant="outline" disabled={locating} onPress={() => void locate()}>
               <Text>위치 다시 확인하기</Text>
             </Button>
-            <Button variant="ghost" onPress={resetSearch}>
+            <Button variant="outline" onPress={resetSearch}>
               <Text>전체 매장 보기</Text>
             </Button>
           </View>
         )}
         {!!locationMessage && !!position && (
-          <Button variant="ghost" onPress={resetSearch}>
+          <Button variant="outline" onPress={resetSearch}>
             <Text>전체 매장 보기</Text>
           </Button>
         )}
         {failed && !locationMessage && (
           <Button
-            variant="ghost"
+            variant="outline"
             disabled={loading}
             accessibilityLabel="주문 연결 다시 시도"
             onPress={() => setRevision((value) => value + 1)}
@@ -327,17 +347,6 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
             <Text>{loading ? '확인 중' : '다시 시도'}</Text>
           </Button>
         )}
-        <Button
-          variant="ghost"
-          size="icon"
-          accessibilityLabel="알림 닫기"
-          onPress={() => {
-            setNoticeDismissed(true);
-            setLocationMessage('');
-          }}
-        >
-          <Icon as={X} size={18} className="text-muted-foreground" accessible={false} />
-        </Button>
       </View>
     ) : null;
   const mapNotice = position && !failed ? null : notice;
@@ -392,7 +401,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
     (placeStatus?.status === 'empty' ||
       (placeStatus?.status === 'unavailable' && placeStatus.generalSearch === 'not-configured'));
   const resultCount = (
-    <View className="min-w-0 shrink gap-1">
+    <View className="min-w-0 shrink gap-2">
       {!!submitted && (
         <Text ref={resultsHeading} variant="h2" translate={false}>
           {language === 'en' ? `Results for “${submitted}”` : `“${submitted}” 검색 결과`}
@@ -410,7 +419,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
         </Text>
       )}
       {!!submitted && !emptyCatalog && (
-        <Button variant="ghost" onPress={resetSearch}>
+        <Button variant="outline" onPress={resetSearch}>
           <Text>전체 매장 보기</Text>
         </Button>
       )}
@@ -436,7 +445,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
         <Button variant="outline" onPress={openSearch}>
           <Text>검색어 수정</Text>
         </Button>
-        <Button variant="ghost" onPress={resetSearch}>
+        <Button variant="outline" onPress={resetSearch}>
           <Text>전체 매장 보기</Text>
         </Button>
       </View>
@@ -459,7 +468,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
   }
   const searchOptions = searchOpen && (recent.length > 0 || suggestions.size > 0) && (
     <View
-      className="absolute left-6 right-6 z-20 rounded-[14px] border border-search-border bg-card"
+      className="absolute left-4 right-4 z-20 rounded-[14px] border border-search-border bg-card"
       style={{ top: panelTop, maxHeight: height * 0.36 }}
     >
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-1 p-2">
@@ -525,143 +534,125 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
             style={{ maxWidth: view === 'list' ? layout.readingWidth : layout.shellWidth }}
           >
             <View
-              className="px-6 pt-2"
+              className="px-4 pt-2"
               onLayout={({ nativeEvent: { layout } }) => setPanelTop(layout.y + layout.height)}
             >
-              {searchOpen ? (
+              <View
+                className={cn(
+                  'min-h-14 flex-row items-center gap-1 rounded-[14px] border border-search-border bg-card px-2 web:focus-within:ring-2 web:focus-within:ring-ring',
+                  searchOpen && largeText && 'flex-col items-stretch py-1',
+                )}
+              >
+                {searchOpen && (
+                  <Input
+                    autoFocus
+                    role="searchbox"
+                    inputMode="search"
+                    className={cn(
+                      'min-h-12 min-w-0 border-0 bg-transparent px-1',
+                      largeText ? 'w-full' : 'flex-1',
+                    )}
+                    accessibilityLabel="매장 또는 메뉴 검색"
+                    accessibilityHint={t(
+                      '매장 이름이나 메뉴 이름을 입력하고 검색 실행을 눌러 주세요.',
+                    )}
+                    maxLength={100}
+                    placeholder={appTextScale > 1.3 ? '검색어 입력' : '매장 또는 메뉴 검색'}
+                    value={query}
+                    onChangeText={setQuery}
+                    returnKeyType="search"
+                    onSubmitEditing={() => search()}
+                  />
+                )}
                 <View
                   className={cn(
-                    'min-h-[56px] flex-row items-center gap-1 rounded-[14px] border border-search-border bg-card px-2 web:focus-within:ring-2 web:focus-within:ring-ring',
-                    largeText && 'flex-wrap py-1',
+                    'flex-row items-center gap-1',
+                    (!searchOpen || largeText) && 'w-full',
+                    searchOpen && largeText && 'justify-between flex-wrap',
                   )}
                 >
                   <Button
-                    variant="secondary"
+                    variant="ghost"
                     size="icon"
                     accessibilityLabel="말로 검색"
                     onPress={openVoice}
                   >
                     <Icon
                       as={Mic}
-                      size={24}
-                      strokeWidth={2.4}
+                      size={controlIconSize}
                       className="text-primary"
                       accessible={false}
                     />
                   </Button>
-                  <View
-                    className={cn(
-                      'min-w-0 flex-1 flex-row items-center',
-                      largeText && 'order-first basis-full',
-                    )}
-                  >
-                    <Input
-                      autoFocus
-                      role="searchbox"
-                      inputMode="search"
-                      className="min-h-12 min-w-0 flex-1 border-0 bg-transparent px-1 web:focus-visible:ring-0 web:focus-visible:ring-offset-0"
-                      accessibilityLabel="매장 또는 메뉴 검색"
-                      accessibilityHint={t(
-                        '매장 이름이나 메뉴 이름을 입력하고 검색 실행을 눌러 주세요.',
+                  {searchOpen ? (
+                    <>
+                      {!!query && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          accessibilityLabel="검색어 지우기"
+                          onPress={() => setQuery('')}
+                        >
+                          <Icon as={X} size={controlIconSize} accessible={false} />
+                        </Button>
                       )}
-                      maxLength={100}
-                      placeholder={appTextScale > 1.3 ? '검색어 입력' : '매장 또는 메뉴 검색'}
-                      value={query}
-                      onChangeText={setQuery}
-                      returnKeyType="search"
-                      onSubmitEditing={() => search()}
-                    />
-                    {!!query && (
                       <Button
                         variant="ghost"
                         size="icon"
-                        accessibilityLabel="검색어 지우기"
+                        accessibilityLabel="검색 실행"
+                        onPress={() => search()}
+                      >
+                        <Icon
+                          as={Search}
+                          size={controlIconSize}
+                          className="text-primary"
+                          accessible={false}
+                        />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        accessibilityLabel="검색 닫기"
                         onPress={() => {
-                          setQuery('');
+                          focusAfterSearch.current = 'opener';
+                          setSearchOpen(false);
                         }}
                       >
-                        <Icon as={X} size={18} accessible={false} />
+                        <Icon as={X} size={controlIconSize} accessible={false} />
                       </Button>
-                    )}
+                    </>
+                  ) : (
                     <Button
+                      ref={searchOpener}
                       variant="ghost"
-                      size="icon"
-                      accessibilityLabel="검색 실행"
-                      onPress={() => search()}
+                      className="min-h-12 min-w-0 flex-1 justify-start px-2 py-1"
+                      accessibilityLabel={
+                        submitted
+                          ? `${t('매장 또는 메뉴 검색')}, ${submitted}`
+                          : '매장 또는 메뉴 검색'
+                      }
+                      accessibilityHint="검색어 입력 창을 열어요."
+                      onPress={openSearch}
                     >
+                      <Text
+                        translate={false}
+                        className="min-w-0 flex-1 text-left text-base font-normal"
+                      >
+                        {submitted || t('매장 또는 메뉴 검색')}
+                      </Text>
                       <Icon
                         as={Search}
-                        size={24}
-                        strokeWidth={2.4}
+                        size={controlIconSize}
                         className="text-primary"
                         accessible={false}
                       />
                     </Button>
-                  </View>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    accessibilityLabel="검색 닫기"
-                    onPress={() => {
-                      focusAfterSearch.current = 'opener';
-                      setSearchOpen(false);
-                    }}
-                  >
-                    <Icon as={X} size={21} accessible={false} />
-                  </Button>
+                  )}
                 </View>
-              ) : (
-                <View className="min-h-[56px] flex-row items-center rounded-[14px] border border-search-border bg-card px-2">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    accessibilityLabel="말로 검색"
-                    onPress={openVoice}
-                  >
-                    <Icon
-                      as={Mic}
-                      size={24}
-                      strokeWidth={2.4}
-                      className="text-primary"
-                      accessible={false}
-                    />
-                  </Button>
-                  <Button
-                    ref={searchOpener}
-                    variant="ghost"
-                    className="min-h-12 min-w-0 flex-1 justify-start px-2 py-1"
-                    // Opens the search field in place; it is not a disclosure, so no expanded state.
-                    accessibilityLabel={
-                      submitted
-                        ? `${t('매장 또는 메뉴 검색')}, ${submitted}`
-                        : '매장 또는 메뉴 검색'
-                    }
-                    accessibilityHint="검색어 입력 창을 열어요."
-                    onPress={openSearch}
-                  >
-                    {/* Wraps instead of cutting off "검색" at large text. */}
-                    {submitted ? (
-                      <Text translate={false} className="flex-1 text-left text-base font-normal">
-                        {submitted}
-                      </Text>
-                    ) : (
-                      <Text variant="muted" className="flex-1 text-left text-base font-normal">
-                        매장 또는 메뉴 검색
-                      </Text>
-                    )}
-                    <Icon
-                      as={Search}
-                      size={24}
-                      strokeWidth={2.4}
-                      className="text-primary"
-                      accessible={false}
-                    />
-                  </Button>
-                </View>
-              )}
+              </View>
             </View>
             {searchOptions}
-            <View className="px-3 py-2">
+            <View className="px-4 py-2">
               <SegmentedControl
                 tabs
                 mapChoice
@@ -680,7 +671,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
               <View className="flex-row flex-wrap items-center justify-between gap-2 px-4 pb-2">
                 {resultCount}
                 {position && !submitted ? (
-                  <Button variant="ghost" onPress={resetSearch}>
+                  <Button variant="outline" onPress={resetSearch}>
                     <Text>전체 매장 보기</Text>
                   </Button>
                 ) : (
@@ -717,10 +708,16 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
                 >
                   {notice}
                   {searchFeedback}
-                  <View className="flex-row flex-wrap items-center justify-between gap-2">
+                  <View
+                    className={
+                      largeText || submitted
+                        ? 'gap-2'
+                        : 'flex-row flex-wrap items-center justify-between gap-2'
+                    }
+                  >
                     {resultCount}
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       accessibilityLabel={locating ? '위치 확인 중…' : '내 주변에서 찾기'}
                       accessibilityState={{ busy: locating }}
                       disabled={locating}
@@ -728,7 +725,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
                     >
                       <Icon
                         as={LocateFixed}
-                        size={18}
+                        size={controlIconSize}
                         className="text-primary"
                         accessible={false}
                       />
