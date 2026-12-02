@@ -62,7 +62,6 @@ export default function Saved() {
           ? '저장한 메뉴의 현재 가격과 판매 여부를 확인하세요.'
           : '저장한 매장의 정보와 길 안내를 확인하세요.'
       }
-      voice={false}
       footer={
         selected && section === 'places' ? (
           <PlacePreview store={selected} onClose={() => setSelectedId(null)} />

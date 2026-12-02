@@ -71,7 +71,6 @@ export default function Permissions() {
       title="기기 권한"
       subtitle="필요한 기능을 사용할 때만 권한을 요청해요."
       onBack={back}
-      voice={false}
       reading
     >
       <Card>
@@ -88,7 +87,7 @@ export default function Permissions() {
           <Text variant="h2">마이크와 음성 인식</Text>
           <Text accessibilityLiveRegion="polite">{permissionLabels[microphone]}</Text>
           <Text>
-            말로 검색하거나 주문할 때 권한을 요청해요. 글자 검색과 터치 주문도 이용할 수 있어요.
+            말로 검색할 때 권한을 요청해요. 글자로도 검색할 수 있어요.
           </Text>
         </CardContent>
       </Card>

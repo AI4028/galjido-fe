@@ -14,7 +14,6 @@ import { ArrowLeft, type LucideIcon } from 'lucide-react-native';
 import { Text, TextScaleContext } from './ui/text';
 import { Button, type ButtonProps } from './ui/button';
 import { Icon } from './ui/icon';
-import { VoiceControls } from './voice-controls';
 import { useApp } from '@/providers/app-provider';
 import { cn } from '@/lib/utils';
 import { brandColors, layout } from '@/lib/theme';
@@ -67,8 +66,6 @@ export function Screen({
   title,
   subtitle,
   children,
-  voice = true,
-  onTranscript,
   footer,
   reading = false,
   roomy = false,
@@ -79,8 +76,6 @@ export function Screen({
   title: string;
   subtitle?: string;
   children: ReactNode;
-  voice?: boolean;
-  onTranscript?: (text: string) => boolean;
   footer?: ReactNode;
   reading?: boolean;
   roomy?: boolean;
@@ -182,9 +177,6 @@ export function Screen({
                   )}
                 </View>
                 {children}
-                {voice && app.settings.voiceInput && focused && (
-                  <VoiceControls onTranscript={onTranscript} />
-                )}
                 {footer && footerScrolls && <View className="gap-2">{footer}</View>}
               </View>
             </ScrollView>

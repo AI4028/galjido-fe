@@ -191,7 +191,6 @@ export default function Kiosk() {
     <Screen
       title="매장 주문 관리"
       subtitle={store?.name ?? '고객 연결부터 주문 준비까지, 한곳에서 확인하세요.'}
-      voice={false}
     >
       {!key ? (
         <Card className="w-full max-w-xl self-center">

@@ -77,7 +77,6 @@ export default function Onboarding() {
               />
             </Button>
           }
-          voice={false}
         >
           <LanguageSwitch disabled={saving} />
           <View className="gap-3">

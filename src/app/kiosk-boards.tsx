@@ -87,7 +87,6 @@ export default function KioskBoards() {
     <Screen
       title="블루투스 보드 설정"
       subtitle="매장 직원용이에요. 키오스크 보드와 보드 B, C의 위치를 한 번만 설정하면 고객 휴대폰이 자동으로 받아 가요."
-      voice={false}
     >
       {key === null && (
         <Card>

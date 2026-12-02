@@ -92,7 +92,6 @@ export default function Guide() {
     <Screen
       title="매장으로 길 안내"
       subtitle="매장까지 걷는 길을 안내받거나 등록된 접근 정보를 읽을 수 있어요."
-      voice={false}
     >
       {!!error && (
         <Problem message={error} busy={loading} retry={() => setRevision((value) => value + 1)} />
