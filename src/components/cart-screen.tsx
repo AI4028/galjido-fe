@@ -181,7 +181,6 @@ export function CartScreen({
       title="장바구니"
       subtitle={qty && storeName ? `${storeName} · ${t(`${qty}개`)}` : undefined}
       reading
-      voice={!edit && !remove}
       footer={
         !!qty && (
           <Button

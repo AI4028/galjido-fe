@@ -15,7 +15,7 @@ import { money } from '@/lib/cart';
 import { useTranslation } from '@/lib/i18n';
 import type { Store } from '@/lib/types';
 import { useSavedMenus } from '@/lib/use-saved-menus';
-import { voiceSelection } from '@/lib/voice';
+import { cn } from '@/lib/utils';
 import { useApp } from '@/providers/app-provider';
 
 export function MenuScreen({
@@ -99,7 +99,6 @@ export function MenuScreen({
       }
       subtitle={storeName || undefined}
       reading
-      voice={!item}
       footer={
         store && (
           <View className="py-2">
@@ -136,24 +135,6 @@ export function MenuScreen({
           </View>
         )
       }
-      onTranscript={(transcript) => {
-        if (!store) return false;
-        if (/메뉴.*(읽|알려)|\bread (?:the )?menu\b/i.test(transcript)) {
-          app.readAloud(
-            menu
-              .map(
-                (entry) =>
-                  `${language === 'en' ? entry.nameEn || entry.name : entry.name} ${t(money(entry.price))}${entry.available ? '' : ' ' + t('품절')}`,
-              )
-              .join(', ') || '메뉴가 아직 없어요',
-          );
-          return true;
-        }
-        const selection = voiceSelection(transcript, menu);
-        if (!selection.item) return false;
-        setSelected({ itemId: selection.item.id, speech: transcript });
-        return true;
-      }}
     >
       <SubmissionRecovery />
       {!!error && (
@@ -200,18 +181,21 @@ export function MenuScreen({
                     key={entry}
                     variant={checked ? 'default' : 'outline'}
                     size="sm"
+                    className="gap-3"
                     accessibilityRole="tab"
                     accessibilityState={{ selected: checked }}
                     accessibilityLabel={`${t(entry)}, ${t(`${count}개`)}`}
                     onPress={() => setCategory(entry)}
                   >
                     <Text className="shrink">{entry}</Text>
+                    {/* The count is a ringed badge so it reads as a count, not part of the name. */}
                     <View
-                      className={
+                      className={cn(
+                        'min-h-7 min-w-7 items-center justify-center rounded-full border-2 px-1.5',
                         checked
-                          ? 'min-h-6 min-w-6 items-center justify-center rounded-full bg-primary-foreground px-1'
-                          : 'min-h-6 min-w-6 items-center justify-center rounded-full bg-secondary px-1'
-                      }
+                          ? 'border-primary-foreground bg-primary-foreground'
+                          : 'border-foreground bg-background',
+                      )}
                     >
                       <Text className="font-bold text-foreground">{count}</Text>
                     </View>

@@ -1,20 +1,19 @@
 import { menuDescription } from '@/lib/catalog';
 import { useRef, useState, type ComponentRef } from 'react';
 import { AccessibilityInfo, Platform, ScrollView, View } from 'react-native';
-import { Check, Circle, Square } from 'lucide-react-native';
+import { Circle, CircleCheck, Square, SquareCheck } from 'lucide-react-native';
 import { Problem } from './feedback';
 import { QuantityStepper } from './menu-controls';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { Icon } from './ui/icon';
 import { Text } from './ui/text';
-import { VoiceControls } from './voice-controls';
 import { errorMessage } from '@/lib/api';
 import { estimate, money, replaceCartItem, validateItem } from '@/lib/cart';
 import { translate, useTranslation } from '@/lib/i18n';
 import type { CartItem, MenuItem, Options, Store } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { spokenQuantity, voiceSelection } from '@/lib/voice';
+import { voiceSelection } from '@/lib/voice';
 import { useApp } from '@/providers/app-provider';
 
 export type CartEdit = { index: number; original: CartItem };
@@ -165,32 +164,6 @@ export function ItemOptionsSheet({
     }
   }
 
-  function onTranscript(text: string) {
-    if (blocked) return true;
-    const next = recognizeOptions(item, text, options);
-    const quantity = spokenQuantity(text.trim());
-    if (JSON.stringify(next) !== JSON.stringify(options) || quantity !== undefined) {
-      setOptions(next);
-      if (next[missing]?.length) setMissing('');
-      if (quantity !== undefined) setQty(Math.max(1, Math.min(10, quantity)));
-      app.announce('옵션을 선택했어요. 확인 후 담기라고 말해 주세요.');
-      return true;
-    }
-    if (
-      /^\s*(장바구니에\s*)?(담아\s*(줘|주세요)?|담기|넣어\s*(줘|주세요)?|변경 내용 저장|수정 완료|add(?: (?:it |this )?to (?:the |my )?cart)?|save(?: changes)?)[.!?]?\s*$/i.test(
-        text,
-      )
-    ) {
-      void save();
-      return true;
-    }
-    if (/^\s*(뒤로|닫기|취소|back|close|cancel)[.!?]?\s*$/i.test(text)) {
-      onClose();
-      return true;
-    }
-    return false;
-  }
-
   const close = () => {
     if (savingRef.current) return;
     if (sessionToReplace !== null) {
@@ -220,25 +193,6 @@ export function ItemOptionsSheet({
             <Button disabled={blocked || !orderReady} onPress={() => void save(true)}>
               <Text>비우고 이 메뉴 담기</Text>
             </Button>
-            {app.settings.voiceInput && (
-              <VoiceControls
-                onTranscript={(text) => {
-                  if (blocked) return true;
-                  const command = text
-                    .trim()
-                    .replace(/[.!?]+$/, '')
-                    .toLowerCase();
-                  if (command === t('비우고 이 메뉴 담기').toLowerCase()) void save(true);
-                  else if (
-                    [t('기존 장바구니 유지').toLowerCase(), t('취소').toLowerCase()].includes(
-                      command,
-                    )
-                  )
-                    close();
-                  return true;
-                }}
-              />
-            )}
           </ScrollView>
         </DialogContent>
       </Dialog>
@@ -337,10 +291,12 @@ export function ItemOptionsSheet({
                     return (
                       <Button
                         key={choice.id}
-                        variant={selected ? 'secondary' : 'outline'}
+                        // Selected is filled (inverted) with a ticked icon, so it stands
+                        // apart from the outlined choices in every theme.
+                        variant={selected ? 'default' : 'outline'}
                         className={cn(
-                          'min-h-14 w-full justify-between rounded-xl px-3',
-                          selected && 'border-primary',
+                          'min-h-14 w-full justify-between rounded-xl border-2 px-3',
+                          selected ? 'border-primary' : 'border-border',
                           invalid && 'border-destructive',
                         )}
                         disabled={disabled}
@@ -378,13 +334,28 @@ export function ItemOptionsSheet({
                         }}
                       >
                         <Icon
-                          as={selected ? Check : group.type === 'single' ? Circle : Square}
-                          size={20}
-                          className="text-primary"
+                          as={
+                            group.type === 'single'
+                              ? selected
+                                ? CircleCheck
+                                : Circle
+                              : selected
+                                ? SquareCheck
+                                : Square
+                          }
+                          size={24}
+                          className={selected ? 'text-primary-foreground' : 'text-foreground'}
                           accessible={false}
                         />
                         <View className="min-w-0 flex-1">
-                          <Text className="text-left text-foreground">{choice.name}</Text>
+                          <Text
+                            className={cn(
+                              'text-left',
+                              selected ? 'text-primary-foreground' : 'text-foreground',
+                            )}
+                          >
+                            {choice.name}
+                          </Text>
                           {unavailable && (
                             <Text variant="small" className="text-left">
                               품절
@@ -393,7 +364,10 @@ export function ItemOptionsSheet({
                         </View>
                         <Text
                           translate={false}
-                          className="text-right text-lg font-bold text-foreground"
+                          className={cn(
+                            'text-right text-lg font-bold',
+                            selected ? 'text-primary-foreground' : 'text-foreground',
+                          )}
                         >
                           {choice.priceDelta >= 0 ? '+' : '−'}
                           {t(money(Math.abs(choice.priceDelta)))}
@@ -405,7 +379,6 @@ export function ItemOptionsSheet({
               </View>
             );
           })}
-          {app.settings.voiceInput && <VoiceControls onTranscript={onTranscript} />}
         </ScrollView>
         <View className="gap-2 border-t border-border pt-2">
           <Text className="font-bold">수량</Text>
