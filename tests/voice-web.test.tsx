@@ -2,7 +2,6 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import * as Speech from 'expo-speech';
 import { LanguageContext } from '@/lib/i18n';
-import { VoiceControls } from '@/components/voice-controls';
 import { VoiceSearch } from '@/components/voice-search';
 
 const mockStart = jest.fn();
@@ -55,25 +54,6 @@ afterAll(() => {
   Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOS });
 });
 
-test('VoiceControls falls back to touch-only when speech recognition is unavailable', async () => {
-  mockIsAvailable.mockReturnValue(false);
-  await render(<VoiceControls />);
-  expect(screen.queryByLabelText('음성으로 주문하기')).toBeNull();
-  expect(screen.getByText(/터치로 주문해 주세요/)).toBeTruthy();
-});
-
-test('VoiceControls starts synchronously on web without awaiting Speech.stop or permissions', async () => {
-  await render(<VoiceControls />);
-  await fireEvent.press(screen.getByLabelText('음성으로 주문하기'));
-  expect(Speech.stop).toHaveBeenCalledTimes(1);
-  expect(mockRequestPermissions).not.toHaveBeenCalled();
-  expect(mockStart).toHaveBeenCalledWith({
-    lang: 'ko-KR',
-    interimResults: false,
-    continuous: false,
-  });
-});
-
 test('VoiceSearch starts synchronously on web without awaiting Speech.stop or permissions', async () => {
   await render(
     <VoiceSearch query="" onEdit={jest.fn()} onSearch={jest.fn()} onClose={jest.fn()} />,
@@ -88,12 +68,12 @@ test('VoiceSearch starts synchronously on web without awaiting Speech.stop or pe
   });
 });
 
-test('ordering listens in English when English is selected', async () => {
+test('search listens in English when English is selected', async () => {
   await render(
     <LanguageContext.Provider value="en">
-      <VoiceControls />
+      <VoiceSearch query="" onEdit={jest.fn()} onSearch={jest.fn()} onClose={jest.fn()} />
     </LanguageContext.Provider>,
   );
-  await fireEvent.press(screen.getByLabelText('음성으로 주문하기'));
+  await fireEvent.press(screen.getByText('마이크 켜고 말하기'));
   expect(mockStart).toHaveBeenCalledWith(expect.objectContaining({ lang: 'en-US' }));
 });

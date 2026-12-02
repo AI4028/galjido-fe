@@ -22,9 +22,7 @@ fallback. Addresses, store names, categories, options, indoor directions and
 customer notes remain as supplied by the backend. Map-provider labels follow the
 provider's available languages. Amounts remain Korean won.
 
-Spoken guidance and ordering recognition use `en-US` for English and `ko-KR`
-for Korean. Customers can speak catalog names, quantities and options, say
-“add to cart” after reviewing the selection, or use the touch controls.
+Spoken guidance and voice search use `en-US` for English and `ko-KR` for Korean.
 
 Tests cover messages, dynamic totals, untouched content/input, switching language,
 saved preferences and older settings without a language. Native speech, screen
