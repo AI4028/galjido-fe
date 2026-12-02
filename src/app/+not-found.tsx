@@ -3,7 +3,7 @@ import { MapPin } from 'lucide-react-native';
 import { EmptyState } from '@/components/brand';
 export default function NotFound() {
   return (
-    <Screen title="페이지를 찾을 수 없습니다" voice={false}>
+    <Screen title="페이지를 찾을 수 없습니다">
       <EmptyState
         icon={MapPin}
         title="이 페이지는 찾지 못했어요"

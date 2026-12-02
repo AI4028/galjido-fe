@@ -54,7 +54,7 @@
   "상태를 확인할 수 없어요": "Permission status unavailable",
   "위치를 허용하면 가까운 매장을 찾아요. 허용하지 않아도 매장이나 메뉴를 검색할 수 있어요.": "Allow location to find nearby venues. You can always search for venues or menu items.",
   "마이크와 음성 인식": "Microphone and speech recognition",
-  "말로 검색하거나 주문할 때 권한을 요청해요. 글자 검색과 터치 주문도 이용할 수 있어요.": "Permission is requested when you start voice search or voice ordering. You can also type a search and order by touch.",
+  "말로 검색할 때 권한을 요청해요. 글자로도 검색할 수 있어요.": "Microphone access is requested when you search by voice. You can also type your search.",
   "현재는 매장에 등록된 실내 안내를 제공해요. 실시간 비콘 안내는 제공하지 않으며, 검색과 주문에 Bluetooth 권한은 필요하지 않아요.": "Indoor directions come from venue records. Live beacon guidance is unavailable. You can search and order with Bluetooth off.",
   "브라우저의 사이트 설정에서 이 사이트의 위치와 마이크 권한을 변경한 뒤 다시 확인해 주세요.": "Open the site settings for this website in your browser. Change location or microphone access, then return and check again.",
   "기기 설정에서 갈지도의 위치, 마이크 및 음성 인식 권한을 변경한 뒤 돌아오세요.": "Open Galjido in your device settings to change location, microphone or speech recognition access. Then return to the app.",

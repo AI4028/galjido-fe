@@ -64,7 +64,7 @@ See [backend integration](docs/backend-readiness.md) before running it.
 5. **Review and submit.** `/review` displays the store, options, quantities, total,
    payment location and note. Going back retains selections within the session.
    Prices are refreshed before review and again before submission. A changed
-   price requires another review. Voice commands never submit an order directly.
+   price requires another review.
 6. **Recover uncertain submissions.** Before POST, the session ID is persisted as
    pending. A lost response blocks another submission, cart changes and session
    termination until the user checks `GET /sessions/{id}` and, if present,
@@ -81,11 +81,9 @@ See [backend integration](docs/backend-readiness.md) before running it.
    Before connection/after submission it offers direct staff guidance because the
    current API only accepts help for active sessions. Pickup remains a staff action.
 
-Settings are independent preferences: contrast, text size, extra speech, and
-optional voice input. New users start with extra speech/voice input off. Existing
-preferences are preserved. Screen reader announcements do not additionally play
-TTS when a screen reader is enabled. Final VoiceOver/TalkBack usability still needs
-real-device testing; automated tests are not an accessibility certification.
+Customers can choose high contrast and larger text in Settings or during onboarding.
+The search microphone accepts a spoken query. Customers can also request a read-aloud
+on guidance screens and use their device’s screen reader for announcements.
 
 ### Maps, optional voice, and hardware
 

@@ -519,3 +519,7 @@ Directions no longer open Kakao Maps or Google Maps. `/direction` asks our backe
 ### 2026-12-02 · Exercise guidance with a changing provider and a mounted, blurred screen
 
 A fixed app mock hid the banner clearing immediately after an announcement. The directions and kiosk tests now render the banner through a stateful provider and check it before and after changing focus. The offline test advances beyond the retry delays while the screen stays mounted.
+
+### 2026-12-02 · Check discovery at enlarged text sizes
+
+Check the Explore search bar, map tabs, result actions and location notice together at 320 and 390 pixels with 200% app text. Keep the search field’s accessible name stable when its visible placeholder is shortened.

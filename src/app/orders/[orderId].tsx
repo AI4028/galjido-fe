@@ -156,7 +156,7 @@ export default function OrderScreen() {
   }
 
   return (
-    <Screen title={order ? '주문 전송 완료' : '주문 상태'} voice={false} reading>
+    <Screen title={order ? '주문 전송 완료' : '주문 상태'} reading>
       {store && (
         <Text translate={false} variant="muted">
           {(language === 'en' && store.nameEn) || store.name}

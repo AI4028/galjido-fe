@@ -655,3 +655,37 @@ test('reading page text aloud speaks it without leaving a notice on every tab', 
     speech.mockRestore();
   }
 });
+
+test('status notices stay in the visit that raised them, including late callbacks', async () => {
+  let path = '/direction';
+  const { result, rerender } = await renderHook(() => useApp(), {
+    wrapper: ({ children }) => <AppProvider path={path}>{children}</AppProvider>,
+  });
+  await waitFor(() => expect(result.current.ready).toBe(true));
+  const directionNotice = result.current.announce;
+  await act(() => directionNotice('경로를 벗어나 새 경로를 찾고 있어요.'));
+  expect(result.current.notice).toBeTruthy();
+  path = '/settings';
+  await rerender(undefined);
+  expect(result.current.notice).toBe('');
+  await act(() => result.current.announce('Settings saved'));
+  await act(() => directionNotice('Delayed route update'));
+  expect(result.current.notice).toBe('Settings saved');
+  path = '/direction';
+  await rerender(undefined);
+  expect(result.current.notice).toBe('');
+});
+
+test('old voice preferences do not enable automatic speech after updating', async () => {
+  await AsyncStorage.setItem('galjido.settings', JSON.stringify({
+    apiBase: 'http://127.0.0.1:8000', speech: true, voiceInput: true, contrast: true,
+  }));
+  const { result } = await mount();
+  expect(result.current.settings.contrast).toBe(true);
+  expect(result.current.settings).not.toHaveProperty('voiceInput');
+  expect(result.current.settings).not.toHaveProperty('speech');
+  const tts = jest.mocked(require('expo-speech').speak);
+  tts.mockClear();
+  await act(() => result.current.announce('안내'));
+  expect(tts).not.toHaveBeenCalled();
+});

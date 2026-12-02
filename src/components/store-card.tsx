@@ -63,15 +63,17 @@ export function StoreCard({
               </Text>
             </View>
           )}
-          {hours && (
-            <View className="flex-row items-center gap-2">
-              <Icon as={Clock} size={16} className="text-primary" accessible={false} />
-              <VenueHours store={store} />
-            </View>
-          )}
         </Button>
         {actions && <PlaceBookmark store={store} />}
       </View>
+      {!!hours && (
+        <View className="w-full flex-row items-center justify-center gap-2 px-2 py-1">
+          <Icon as={Clock} size={stacked ? 26 : 18} className="text-primary" accessible={false} />
+          <View className="min-w-0 shrink">
+            <VenueHours store={store} centered />
+          </View>
+        </View>
+      )}
       {actions && <PlaceActions store={store} />}
     </View>
   );

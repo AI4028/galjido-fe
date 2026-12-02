@@ -9,7 +9,6 @@ export default function FindKiosk() {
     <Screen
       title="키오스크 찾기 (블루투스 테스트)"
       subtitle="키오스크의 블루투스 신호로 거리와 방향을 안내해요. 거리와 방향은 대략적이에요."
-      voice={false}
     >
       <KioskFinder heading={heading} compassStatus={status} allowCompass={request} />
     </Screen>

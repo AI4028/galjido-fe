@@ -2,7 +2,7 @@ import { VenueHours } from '@/components/venue-hours';
 import { venueAddress } from '@/lib/catalog';
 import { useEffect, useState } from 'react';
 import { Image, View, useWindowDimensions } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Screen, NavLink } from '@/components/screen';
 import { Text } from '@/components/ui/text';
 import { Card, CardContent } from '@/components/ui/card';
@@ -18,7 +18,7 @@ import { PlaceBookmark } from '@/components/place-actions';
 import type { Store } from '@/lib/types';
 export default function StoreDetails() {
   const app = useApp();
-  const { language, t } = useTranslation();
+  const { language } = useTranslation();
   const { width } = useWindowDimensions();
   const { storeId } = useLocalSearchParams<{ storeId?: string }>();
   const id = storeId || app.store?.storeId;
@@ -73,34 +73,6 @@ export default function StoreDetails() {
           </NavLink>
         ) : undefined
       }
-      onTranscript={(text) => {
-        if (!id) return false;
-        if (/메뉴.*(읽|알려)|\bread (?:the )?menu\b/i.test(text)) {
-          const preview = store?.menu;
-          if (preview?.length) {
-            app.readAloud(
-              preview
-                .map(
-                  (item) =>
-                    `${language === 'en' ? item.nameEn || item.name : item.name} ${t(`${item.price.toLocaleString('ko-KR')}원`)}${item.available ? '' : ` ${t('품절')}`}`,
-                )
-                .join(', '),
-            );
-          } else {
-            router.push({ pathname: '/menu', params: { storeId: id } });
-          }
-          return true;
-        }
-        if (/메뉴|\bmenu\b/i.test(text)) {
-          router.push({ pathname: '/menu', params: { storeId: id } });
-          return true;
-        }
-        if (/길|실내|어디|\bdirections\b/i.test(text)) {
-          router.push({ pathname: '/guide', params: { storeId: id } });
-          return true;
-        }
-        return false;
-      }}
     >
       {loading && <Text>매장 정보를 불러오는 중입니다.</Text>}
       {!!error && (

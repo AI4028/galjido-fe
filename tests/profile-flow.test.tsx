@@ -112,6 +112,7 @@ test('onboarding previews independent accessibility settings and saves before op
   const contrast = screen.getByRole('switch', { name: '고대비' });
   const largeText = screen.getByRole('switch', { name: '큰 글씨' });
   expect(screen.queryByRole('switch', { name: '음성 명령' })).toBeNull();
+  expect(screen.queryByRole('switch', { name: '음성 안내' })).toBeNull();
   const heading = screen.getByRole('heading', { name: '나에게 편한 이용 설정' });
   await fireEvent.press(contrast);
   expect(contrast.props.accessibilityState.checked).toBe(true);
