@@ -392,7 +392,6 @@ export default function Direction() {
     <Screen
       title="매장까지 길 안내"
       subtitle={displayName ? `${t('목적지')} · ${displayName}` : undefined}
-      voice={false}
     >
       {!!error && <Problem message={error} />}
       {!storeId && <Text>안내할 매장을 먼저 선택해 주세요.</Text>}

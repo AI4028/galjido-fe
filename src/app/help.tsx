@@ -160,7 +160,6 @@ export default function Help() {
     <Screen
       title="직원 도움이 필요하신가요?"
       subtitle="이 매장의 직원에게 도움을 요청해요."
-      voice={false}
       reading
       onBack={
         from === 'guide' || from === 'store' || requestedOrder

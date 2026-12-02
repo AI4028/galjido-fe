@@ -71,7 +71,6 @@ export default function Settings() {
     <Screen
       title="이용 설정"
       subtitle="변경 내용은 이 기기에 저장돼요."
-      voice={false}
       reading
       brandedHeader
     >
@@ -94,20 +93,6 @@ export default function Settings() {
           onChange={(largeText) =>
             void save({ largeText, textSize: largeText ? 'xlarge' : 'base' })
           }
-        />
-        <PreferenceSwitch
-          flat
-          title="음성 명령"
-          description="말로 메뉴를 선택하거나 장바구니를 열어요."
-          value={!!settings.voiceInput}
-          onChange={(voiceInput) => void save({ voiceInput })}
-        />
-        <PreferenceSwitch
-          flat
-          title="음성 안내"
-          description="앱의 안내와 상태 변경을 소리로 들어요."
-          value={settings.speech}
-          onChange={(speech) => void save({ speech })}
         />
       </SettingsSection>
       <SettingsSection title="위치와 지도" icon={MapPin}>

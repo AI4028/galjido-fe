@@ -154,7 +154,7 @@ export default function Orders() {
       : orders;
 
   return (
-    <Screen title="주문내역" voice={false}>
+    <Screen title="주문내역">
       <SubmissionRecovery />
       {!!error && (
         <Problem message={error} retry={() => setRevision((value) => value + 1)} busy={loading} />

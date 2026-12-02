@@ -50,20 +50,6 @@ export default function AccessibilityDetails() {
       title="주변 접근성 정보"
       subtitle={params.name}
       reading
-      onTranscript={(text) => {
-        if (/읽|안내|read/i.test(text) && data) {
-          app.readAloud(
-            data.groups
-              .map(
-                (group) =>
-                  `${t(featureLabels[group.kind])}. ${t(group.status === 'outside-coverage' ? '자료 제공 지역 밖이에요.' : group.status === 'not-recorded' ? '주변에 등록된 자료가 없어요. 시설이 없다는 뜻은 아니에요.' : '등록된 시설 정보')}. ${group.items.map((item) => `${item.distanceM}m. ${item.detail ?? ''}`).join(' ')}. ${group.source.name}. ${group.source.date}`,
-              )
-              .join(' '),
-          );
-          return true;
-        }
-        return false;
-      }}
     >
       <Text>
         선택한 장소 주변 300m의 기록이에요. 실제 작동 여부나 접근 가능한 경로를 보장하지 않아요.
