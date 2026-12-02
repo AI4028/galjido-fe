@@ -15,6 +15,7 @@ import { money } from '@/lib/cart';
 import { useTranslation } from '@/lib/i18n';
 import type { Store } from '@/lib/types';
 import { useSavedMenus } from '@/lib/use-saved-menus';
+import { cn } from '@/lib/utils';
 import { useApp } from '@/providers/app-provider';
 
 export function MenuScreen({
@@ -180,18 +181,21 @@ export function MenuScreen({
                     key={entry}
                     variant={checked ? 'default' : 'outline'}
                     size="sm"
+                    className="gap-3"
                     accessibilityRole="tab"
                     accessibilityState={{ selected: checked }}
                     accessibilityLabel={`${t(entry)}, ${t(`${count}개`)}`}
                     onPress={() => setCategory(entry)}
                   >
                     <Text className="shrink">{entry}</Text>
+                    {/* The count is a ringed badge so it reads as a count, not part of the name. */}
                     <View
-                      className={
+                      className={cn(
+                        'min-h-7 min-w-7 items-center justify-center rounded-full border-2 px-1.5',
                         checked
-                          ? 'min-h-6 min-w-6 items-center justify-center rounded-full bg-primary-foreground px-1'
-                          : 'min-h-6 min-w-6 items-center justify-center rounded-full bg-secondary px-1'
-                      }
+                          ? 'border-primary-foreground bg-primary-foreground'
+                          : 'border-foreground bg-background',
+                      )}
                     >
                       <Text className="font-bold text-foreground">{count}</Text>
                     </View>

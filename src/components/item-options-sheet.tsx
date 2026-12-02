@@ -1,7 +1,7 @@
 import { menuDescription } from '@/lib/catalog';
 import { useRef, useState, type ComponentRef } from 'react';
 import { AccessibilityInfo, Platform, ScrollView, View } from 'react-native';
-import { Check, Circle, Square } from 'lucide-react-native';
+import { Circle, CircleCheck, Square, SquareCheck } from 'lucide-react-native';
 import { Problem } from './feedback';
 import { QuantityStepper } from './menu-controls';
 import { Button } from './ui/button';
@@ -291,10 +291,12 @@ export function ItemOptionsSheet({
                     return (
                       <Button
                         key={choice.id}
-                        variant={selected ? 'secondary' : 'outline'}
+                        // Selected is filled (inverted) with a ticked icon, so it stands
+                        // apart from the outlined choices in every theme.
+                        variant={selected ? 'default' : 'outline'}
                         className={cn(
-                          'min-h-14 w-full justify-between rounded-xl px-3',
-                          selected && 'border-primary',
+                          'min-h-14 w-full justify-between rounded-xl border-2 px-3',
+                          selected ? 'border-primary' : 'border-border',
                           invalid && 'border-destructive',
                         )}
                         disabled={disabled}
@@ -332,13 +334,28 @@ export function ItemOptionsSheet({
                         }}
                       >
                         <Icon
-                          as={selected ? Check : group.type === 'single' ? Circle : Square}
-                          size={20}
-                          className="text-primary"
+                          as={
+                            group.type === 'single'
+                              ? selected
+                                ? CircleCheck
+                                : Circle
+                              : selected
+                                ? SquareCheck
+                                : Square
+                          }
+                          size={24}
+                          className={selected ? 'text-primary-foreground' : 'text-foreground'}
                           accessible={false}
                         />
                         <View className="min-w-0 flex-1">
-                          <Text className="text-left text-foreground">{choice.name}</Text>
+                          <Text
+                            className={cn(
+                              'text-left',
+                              selected ? 'text-primary-foreground' : 'text-foreground',
+                            )}
+                          >
+                            {choice.name}
+                          </Text>
                           {unavailable && (
                             <Text variant="small" className="text-left">
                               품절
@@ -347,7 +364,10 @@ export function ItemOptionsSheet({
                         </View>
                         <Text
                           translate={false}
-                          className="text-right text-lg font-bold text-foreground"
+                          className={cn(
+                            'text-right text-lg font-bold',
+                            selected ? 'text-primary-foreground' : 'text-foreground',
+                          )}
                         >
                           {choice.priceDelta >= 0 ? '+' : '−'}
                           {t(money(Math.abs(choice.priceDelta)))}
