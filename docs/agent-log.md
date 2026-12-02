@@ -35,7 +35,7 @@ Newest first, four lines, no stories:
 - **Why:** this machine's `certifi` bundle is old; the server's Let's Encrypt chain is valid until 2027 (`openssl s_client -showcerts`).
 - **Fix:** probed the API with curl instead.
 - **Rule:** check the chain with `openssl s_client` before reporting an expired certificate.
-- 
+
 ### 2026-11-29 · Write invisible characters by name
 
 - **Hit:** a `' '` escape ended up in the source as a real no-break space, and a sed fix turned it into `'00a0'`. Tests still passed, because the test strings were mangled the same way.

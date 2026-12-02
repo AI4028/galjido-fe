@@ -7,7 +7,6 @@ jest.mock('@/components/ui/dialog', () => {
   const { View, Text } = require('react-native');
   return { Dialog: View, DialogContent: View, DialogDescription: Text, DialogTitle: Text };
 });
-jest.mock('@/components/voice-controls', () => ({ VoiceControls: () => null }));
 const mockUpdateCart = jest.fn().mockResolvedValue(undefined);
 jest.mock('@/providers/app-provider', () => ({
   useApp: () => ({

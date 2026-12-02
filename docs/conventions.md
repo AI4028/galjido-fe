@@ -43,15 +43,14 @@ Types: `feat` `fix` `refactor` `test` `docs` `chore`
 
 ## Files
 
-| Thing             | Style                       | Example                         |
-| ----------------- | --------------------------- | ------------------------------- |
-| files and folders | kebab-case                  | `voice-controls.tsx`            |
-| route params      | Expo Router                 | `orders/[orderId].tsx`          |
-| platform variants | `.web` / `.native` suffix   | `store-map.web.tsx`             |
-| components        | PascalCase named export     | `export function VoiceControls` |
-| hooks             | `use-*.ts`, `useThing`      | `use-location.ts`               |
-| tests             | `tests/<module>.test.ts(x)` | `tests/cart.test.ts`            |
-| assets            | kebab-case                  | `assets/fonts/pretendard-bold.otf`    |
+| Thing             | Style                       | Example                       |
+| ----------------- | --------------------------- | ----------------------------- |
+| files and folders | kebab-case                  | `voice-search.tsx`            |
+| route params      | Expo Router                 | `orders/[orderId].tsx`        |
+| platform variants | `.web` / `.native` suffix   | `store-map.web.tsx`           |
+| components        | PascalCase named export     | `export function VoiceSearch` |
+| hooks             | `use-*.ts`, `useThing`      | `use-location.ts`             |
+| tests             | `tests/<module>.test.ts(x)` | `tests/cart.test.ts`          |
 
 - import across folders with `@/`, within a folder with `./`
 - routes only in `src/app`; everything shared lives outside it
