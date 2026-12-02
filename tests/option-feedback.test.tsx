@@ -18,13 +18,15 @@ jest.mock('@/components/ui/dialog', () => {
 });
 jest.mock('@/components/voice-controls', () => ({ VoiceControls: () => null }));
 const mockAnnounce = jest.fn();
+const mockUpdateCart = jest.fn();
+let mockSessionId = 'original-session';
 jest.mock('@/providers/app-provider', () => ({
   useApp: () => ({
-    connection: { kioskId: 'GK01', storeId: 'cafe' },
+    connection: { kioskId: 'GK01', storeId: 'cafe', sessionId: mockSessionId },
     settings: {},
-    items: [],
+    items: [{ itemId: 'coffee', qty: 1, options: {} }],
     announce: mockAnnounce,
-    updateCart: jest.fn(),
+    updateCart: mockUpdateCart,
   }),
 }));
 const mockDialog: { linkDescription?: boolean } = {};
@@ -63,6 +65,8 @@ const originalOS = Platform.OS;
 afterEach(() => {
   Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOS });
   jest.restoreAllMocks();
+  mockSessionId = 'original-session';
+  mockUpdateCart.mockReset();
 });
 
 test('native says only what changed and the new amount', async () => {
@@ -96,4 +100,41 @@ test('web reads each change from the sheet live region, the same text again too'
   // Pressing again changes the text node, so the same message is read again.
   await fireEvent.press(screen.getByRole('checkbox', { name: '시럽 추가, 300원' }));
   expect(screen.getByText(`최대 1개${noBreakSpace}`, exact)).toBeTruthy();
+});
+
+test('adding at another store preserves the old cart until replacement is confirmed', async () => {
+  const close = jest.fn();
+  const destination = { ...store, storeId: 'second', name: '두 번째 카페' };
+  await render(<ItemOptionsSheet store={destination} item={item} onClose={close} />);
+  await fireEvent.press(screen.getByRole('checkbox', { name: '샷 추가, 500원' }));
+  await fireEvent.press(screen.getByLabelText('수량 늘리기'));
+  const add = () => screen.getByRole('button', { name: /담기$/ });
+  await fireEvent.press(add());
+  expect(screen.getByText(/두 번째 카페/)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: '기존 장바구니 유지' }));
+  expect(mockUpdateCart).not.toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+  await fireEvent.press(add());
+  expect(mockUpdateCart).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: '비우고 이 메뉴 담기' }));
+  expect(mockUpdateCart).toHaveBeenCalledTimes(1);
+  expect(mockUpdateCart).toHaveBeenCalledWith(
+    [{ itemId: 'latte', qty: 2, options: { extra: ['shot'] } }],
+    'second',
+    undefined,
+    'original-session',
+  );
+  expect(close).toHaveBeenCalledTimes(1);
+});
+
+test('a confirmation for an old session cannot replace a newly connected cart', async () => {
+  const destination = { ...store, storeId: 'second' };
+  const sheet = () => <ItemOptionsSheet store={destination} item={item} onClose={jest.fn()} />;
+  await render(sheet());
+  await fireEvent.press(screen.getByRole('button', { name: /담기$/ }));
+  mockSessionId = 'new-session';
+  await screen.rerender(sheet());
+  await fireEvent.press(screen.getByRole('button', { name: '비우고 이 메뉴 담기' }));
+  expect(mockUpdateCart).not.toHaveBeenCalled();
+  expect(screen.getByText('장바구니가 변경되었어요. 다시 확인해 주세요.')).toBeTruthy();
 });

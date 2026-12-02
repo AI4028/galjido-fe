@@ -76,14 +76,13 @@ export function ItemOptionsSheet({
   const [missing, setMissing] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [confirmStoreChange, setConfirmStoreChange] = useState(false);
+  const [sessionToReplace, setSessionToReplace] = useState<string | null>(null);
   const savingRef = useRef(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const groupHeaders = useRef<Record<string, ComponentRef<typeof View> | null>>({});
   const groupPositions = useRef<Record<string, number>>({});
   const name = language === 'en' ? item.nameEn || item.name : item.name;
-  const previousStoreName =
-    app.store && (language === 'en' ? app.store.nameEn || app.store.name : app.store.name);
+  const newStoreName = language === 'en' ? store.nameEn || store.name : store.name;
   const orderReady =
     item.available &&
     !store.orderingPaused &&
@@ -134,9 +133,14 @@ export function ItemOptionsSheet({
       return;
     }
     setError('');
-    const differentStore = !!app.connection && app.connection.storeId !== store.storeId;
-    if (differentStore && !changeStore) {
-      setConfirmStoreChange(true);
+    const otherSession = app.connection?.storeId !== store.storeId ? app.connection : null;
+    if (changeStore && sessionToReplace !== app.connection?.sessionId) {
+      setSessionToReplace(null);
+      setError('장바구니가 변경되었어요. 다시 확인해 주세요.');
+      return;
+    }
+    if (otherSession && !changeStore) {
+      setSessionToReplace(otherSession.sessionId);
       return;
     }
     savingRef.current = true;
@@ -145,12 +149,12 @@ export function ItemOptionsSheet({
       const line = { itemId: item.id, qty, options };
       const next = edit
         ? replaceCartItem(app.items, edit.index, edit.original, line)
-        : differentStore
+        : otherSession
           ? [line]
           : [...app.items, line];
       // Another store's cart is replaced (its session ends once the new cart is saved).
-      if (differentStore)
-        await app.updateCart(next, store.storeId, undefined, app.connection?.sessionId);
+      if (otherSession)
+        await app.updateCart(next, store.storeId, undefined, otherSession.sessionId);
       else await app.updateCart(next, store.storeId);
       onClose();
     } catch (reason) {
@@ -189,9 +193,57 @@ export function ItemOptionsSheet({
 
   const close = () => {
     if (savingRef.current) return;
-    if (confirmStoreChange) setConfirmStoreChange(false);
-    else onClose();
+    if (sessionToReplace !== null) {
+      setSessionToReplace(null);
+      setError('');
+    } else onClose();
   };
+
+  if (sessionToReplace !== null) {
+    return (
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open) close();
+        }}
+      >
+        <DialogContent key="store-change" presentation="sheet">
+          <DialogTitle>장바구니의 매장과 선택한 매장이 달라요</DialogTitle>
+          <ScrollView className="shrink" contentContainerClassName="gap-3">
+            <DialogDescription>
+              {newStoreName} · {t('새 매장으로 바꾸면 기존 장바구니가 비워져요.')}
+            </DialogDescription>
+            {!!error && <Problem message={error} />}
+            <Button variant="outline" disabled={blocked} onPress={close}>
+              <Text>기존 장바구니 유지</Text>
+            </Button>
+            <Button disabled={blocked || !orderReady} onPress={() => void save(true)}>
+              <Text>비우고 이 메뉴 담기</Text>
+            </Button>
+            {app.settings.voiceInput && (
+              <VoiceControls
+                onTranscript={(text) => {
+                  if (blocked) return true;
+                  const command = text
+                    .trim()
+                    .replace(/[.!?]+$/, '')
+                    .toLowerCase();
+                  if (command === t('비우고 이 메뉴 담기').toLowerCase()) void save(true);
+                  else if (
+                    [t('기존 장바구니 유지').toLowerCase(), t('취소').toLowerCase()].includes(
+                      command,
+                    )
+                  )
+                    close();
+                  return true;
+                }}
+              />
+            )}
+          </ScrollView>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog
