@@ -95,20 +95,6 @@ export default function Settings() {
             void save({ largeText, textSize: largeText ? 'xlarge' : 'base' })
           }
         />
-        <PreferenceSwitch
-          flat
-          title="음성 명령"
-          description="말로 메뉴를 선택하거나 장바구니를 열어요."
-          value={!!settings.voiceInput}
-          onChange={(voiceInput) => void save({ voiceInput })}
-        />
-        <PreferenceSwitch
-          flat
-          title="음성 안내"
-          description="앱의 안내와 상태 변경을 소리로 들어요."
-          value={settings.speech}
-          onChange={(speech) => void save({ speech })}
-        />
       </SettingsSection>
       <SettingsSection title="위치와 지도" icon={MapPin}>
         <PreferenceSwitch

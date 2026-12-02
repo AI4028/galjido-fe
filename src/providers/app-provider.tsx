@@ -426,6 +426,10 @@ function useAppState(path: string) {
               Platform.OS !== 'web',
             ),
             language: saved.language === 'en' ? 'en' : 'ko',
+            // Voice commands and spoken guidance were removed from settings; keep
+            // them off for people who had turned them on before.
+            speech: false,
+            voiceInput: false,
           };
           setSettings(settingsRef.current);
         }
