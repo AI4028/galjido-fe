@@ -41,7 +41,6 @@ function checkoutRejected(error: unknown): boolean {
       'bad-note',
       'price-changed',
       'ordering-paused',
-      'kiosk-pairing-required',
       'empty-order',
       'too-many-lines',
       'bad-line',
@@ -57,6 +56,9 @@ function checkoutRejected(error: unknown): boolean {
     ].includes(error.code)
   );
 }
+
+// Focused results are read at the control that receives focus after a dialog closes.
+type FeedbackMessage = string | { focusedMessage: string };
 
 type Settings = {
   language?: Language;
@@ -121,9 +123,14 @@ function useAppState(path: string) {
   useLayoutEffect(() => {
     activeScope.current = cartScope;
   }, [cartScope]);
-  const [feedback, setFeedback] = useState<{ message: string; scope?: typeof cartScope }>();
-  const notice =
+  const [feedback, setFeedback] = useState<{
+    message: FeedbackMessage;
+    scope?: typeof cartScope;
+  }>();
+  const currentFeedback =
     feedback && (!feedback.scope || feedback.scope === cartScope) ? feedback.message : '';
+  const notice = typeof currentFeedback === 'string' ? currentFeedback : '';
+  const focusedNotice = typeof currentFeedback === 'object' ? currentFeedback.focusedMessage : '';
   const [pendingSubmission, setPendingSubmission] = useState<string | null>(null);
   const pendingRef = useRef<string | null>(null);
   const [helpState, setHelpState] = useState<'idle' | 'sent' | 'acknowledged'>('idle');
@@ -202,16 +209,12 @@ function useAppState(path: string) {
   const pendingToken = useRef<{ base: string; promise: Promise<string> } | null>(null);
   const demo = process.env.EXPO_PUBLIC_DEMO_MODE === 'true';
   const speechRevision = useRef(0);
-  const announce = useCallback(
-    (message: string, scope?: typeof cartScope, readAloud = false) => {
-      if (scope && scope !== activeScope.current) return;
-      setFeedback({ message, scope });
-      message = translate(message, settings.language ?? 'ko');
-      if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(message);
-      if (!settings.speech && !readAloud) return;
+  /** Speaks a translated message aloud; a native screen reader reads it instead. */
+  const speak = useCallback(
+    (message: string) => {
       if (Platform.OS === 'web' && !globalThis.speechSynthesis) return;
       const revision = ++speechRevision.current;
-      async function speak() {
+      async function run() {
         if (Platform.OS !== 'web' && (await AccessibilityInfo.isScreenReaderEnabled())) return;
         if (revision !== speechRevision.current) return;
         await Speech.stop();
@@ -221,9 +224,36 @@ function useAppState(path: string) {
             rate: 0.95,
           });
       }
-      void speak().catch(() => {}); // The live text remains available if speech is unsupported.
+      void run().catch(() => {}); // The text stays on screen if speech is unsupported.
     },
-    [settings.speech, settings.language],
+    [settings.language],
+  );
+  /** A status message: shown in the notice banner, and spoken if speech is on (or `always`). */
+  const announce = useCallback(
+    (result: FeedbackMessage, scope?: typeof cartScope, always = false) => {
+      if (scope && scope !== activeScope.current) return;
+      setFeedback({ message: result, scope });
+      const atFocus = typeof result !== 'string';
+      const message = translate(
+        atFocus ? result.focusedMessage : result,
+        settings.language ?? 'ko',
+      );
+      if (!atFocus && Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(message);
+      if (settings.speech || always) speak(message);
+    },
+    [settings.speech, settings.language, speak],
+  );
+  /**
+   * Reads text that is already on the screen. It is not a status, so it doesn't
+   * go in the notice banner, which would otherwise follow the user to every tab.
+   */
+  const readAloud = useCallback(
+    (text: string) => {
+      const message = translate(text, settings.language ?? 'ko');
+      if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(message);
+      speak(message);
+    },
+    [settings.language, speak],
   );
   const report = useCallback((error: unknown) => announce(errorMessage(error)), [announce]);
   async function exclusive<T>(action: () => Promise<T>): Promise<T> {
@@ -293,7 +323,6 @@ function useAppState(path: string) {
   const clearSession = useCallback(async () => {
     currentConnection.current = null;
     setConnection(null);
-    setStore(null);
     setItems([]);
     setCart(emptyCart);
     setHelpState('idle');
@@ -357,7 +386,7 @@ function useAppState(path: string) {
       const session = await api.session(connection.sessionId, device);
       if (currentApi.current !== api || currentConnection.current?.sessionId !== session.sessionId)
         return;
-      if (session.status !== 'active' || !session.kioskId) {
+      if (session.status !== 'active') {
         if (session.orderId) {
           const placed = await api.order(session.orderId, device);
           if (
@@ -372,7 +401,7 @@ function useAppState(path: string) {
       }
       if (session.helpState) setHelpState(session.helpState);
       else if (session.helpRequested) setHelpState('sent');
-      const latestStore = await api.pairedStore(session.sessionId, device);
+      const latestStore = await api.store(session.storeId);
       if (currentApi.current === api && currentConnection.current?.sessionId === session.sessionId)
         setStore(latestStore);
     }
@@ -433,8 +462,8 @@ function useAppState(path: string) {
           await rememberOrder(placed);
           return;
         }
-        if (session.status === 'active' && session.kioskId) {
-          const selected = await api.pairedStore(session.sessionId, device);
+        if (session.status === 'active') {
+          const selected = await api.store(session.storeId);
           if (!active) return;
           setStore(selected);
           setConnection(session);
@@ -523,14 +552,14 @@ function useAppState(path: string) {
     };
   }, [api, connection?.sessionId, order?.sessionId, refresh]);
   async function selectStore(id: string) {
-    const connection = currentConnection.current;
-    if (!connection?.kioskId || connection.storeId !== id)
-      throw new ApiError('kiosk-pairing-required', 409, 'Kiosk pairing required.');
     const request = ++selectStoreSeq.current;
-    const selected = await api.pairedStore(connection.sessionId, await token());
-    if (currentApi.current !== api || currentConnection.current?.sessionId !== connection.sessionId)
-      throw new ApiError('kiosk-pairing-required', 409, 'Kiosk pairing required.');
+    if (currentConnection.current && currentConnection.current.storeId !== id)
+      throw new Error('현재 매장 연결을 종료한 후 다른 매장을 선택해 주세요.');
+    const selected = await api.store(id);
     if (request !== selectStoreSeq.current) return selected;
+    if (currentApi.current !== api)
+      throw new Error('서버가 변경되었습니다. 매장을 다시 선택해 주세요.');
+    if (currentConnection.current && currentConnection.current.storeId !== id) return selected;
     setStore(selected);
     return selected;
   }
@@ -565,27 +594,59 @@ function useAppState(path: string) {
       }
     });
   }
-  async function updateCart(next: CartItem[], storeId = store?.storeId) {
+  async function updateCart(
+    next: CartItem[],
+    storeId = store?.storeId,
+    successMessage: (cart: Cart) => FeedbackMessage = (cart) =>
+      `장바구니가 변경되었습니다. 합계 ${cart.total.toLocaleString('ko-KR')}원`,
+    replaceSessionId?: string,
+  ) {
     return exclusive(async () => {
       if (pendingRef.current) throw new Error('먼저 주문 전송 결과를 확인해 주세요.');
-      const active = currentConnection.current;
-      if (!active?.kioskId || (storeId && active.storeId !== storeId))
-        throw new ApiError('kiosk-pairing-required', 409, 'Kiosk pairing required.');
+      let active = currentConnection.current;
+      const id = storeId ?? active?.storeId;
+      if (!id) throw new Error('먼저 매장을 선택해 주세요.');
+      if (replaceSessionId && active?.sessionId !== replaceSessionId)
+        throw new Error('장바구니가 변경되었어요. 다시 확인해 주세요.');
+      if (active && active.storeId !== id && !replaceSessionId)
+        throw new Error('장바구니의 매장을 확인한 뒤 다른 매장을 선택해 주세요.');
       if (next.length > 20) throw new Error('한 번에 20개 메뉴까지 담을 수 있습니다.');
-      const selected = store?.storeId === active.storeId ? store : await selectStore(active.storeId);
+      if (!active && !next.length) return emptyCart;
+      const selected = store?.storeId === id ? store : await api.store(id);
       for (const line of next) {
         const item = selected.menu?.find((entry) => entry.id === line.itemId);
         if (!item) throw new Error('메뉴를 새로고침해 주세요.');
         const error = validateItem(item, line.qty, line.options);
         if (error) throw new Error(error);
       }
-      const result = await api.cart(active.sessionId, next, await token());
+      const device = await token();
+      const previous = active;
+      let result: Cart;
+      if (!active || (replaceSessionId && active.storeId !== id)) {
+        const session = previous
+          ? await api.prepareStoreCart(id, next, device)
+          : await api.startStoreSession(id, device);
+        await AsyncStorage.setItem(`session:${api.base}`, session.sessionId);
+        ++selectStoreSeq.current;
+        active = session;
+        currentConnection.current = session;
+        setConnection(session);
+        setStore(selected);
+        setCart(session.cart);
+        setItems(restoreCart(session.cart.lines, selected.menu ?? []));
+        setCheckout({ payment: 'counter', note: '', diningOption: null });
+        setHelpState('idle');
+        result = previous ? session.cart : await api.cart(session.sessionId, next, device);
+      } else {
+        result = await api.cart(active.sessionId, next, device);
+      }
       setItems(next);
       setCart(result);
-      announce(
-        `장바구니가 변경되었습니다. 합계 ${result.total.toLocaleString('ko-KR')}원`,
-        cartScope,
-      );
+      announce(successMessage(result), cartScope);
+      if (previous && previous.sessionId !== active.sessionId) {
+        // The new cart is durable. A failed kiosk release must never undo it.
+        await api.end(previous.sessionId, device).catch(report);
+      }
       return result;
     });
   }
@@ -594,7 +655,7 @@ function useAppState(path: string) {
       if (pendingRef.current)
         throw new Error('전송 결과를 먼저 확인해 주세요. 주문을 다시 보내지 않았습니다.');
       if (!demo) payment = 'counter';
-      if (!connection?.kioskId || !items.length) throw new Error('연결 상태와 장바구니를 확인해 주세요.');
+      if (!connection || !items.length) throw new Error('연결 상태와 장바구니를 확인해 주세요.');
       const device = await token();
       const latest = await api.cart(connection.sessionId, items, device);
       setCart(latest);
@@ -639,8 +700,11 @@ function useAppState(path: string) {
         }
         throw error;
       }
+      announce(
+        `주문 ${placed.orderNumber}번을 전송했습니다. 매장 접수를 기다려 주세요.`,
+        cartScope,
+      );
       await rememberOrder(placed);
-      announce(`주문 ${placed.orderNumber}번을 전송했습니다. 매장 접수를 기다려 주세요.`);
       return placed;
     });
   }
@@ -737,13 +801,19 @@ function useAppState(path: string) {
     refresh,
     busy: busy || restoring,
     notice,
+    focusedNotice,
     announce,
-    readAloud: (message: string) => announce(message, undefined, true),
+    readAloud,
+    /** Clear the notice banner if it still shows `message` (e.g. when a screen is left). */
+    clearNotice: (message: FeedbackMessage) =>
+      setFeedback((current) => (current?.message === message ? undefined : current)),
     report,
     demo,
     repeat: () =>
       announce(
-        notice || '갈지도에 오신 것을 환영합니다. 매장을 선택하고 메뉴를 살펴보세요.',
+        focusedNotice ||
+          notice ||
+          '갈지도에 오신 것을 환영합니다. 매장을 선택하고 메뉴를 살펴보세요.',
         feedback?.scope === cartScope ? cartScope : undefined,
         true,
       ),

@@ -57,17 +57,16 @@ export default function Review() {
 
   const locked = sending || !!app.pendingSubmission;
   const checkedCart = priceChange?.after ?? app.cart;
-  const title = sending
-    ? '주문을 보내고 있어요'
-    : app.pendingSubmission
-      ? '주문 결과를 확인해 주세요'
-      : priceChange
-        ? '메뉴 가격이 바뀌었어요'
-        : error
-          ? '주문을 보내지 못했어요'
-          : app.demo
-            ? '결제하고 주문을 완료해요'
-            : '주문 내용을 확인해 주세요';
+  const recovering = !sending && !!app.pendingSubmission;
+  const title = recovering
+    ? '주문 결과를 확인해 주세요'
+    : priceChange
+      ? '메뉴 가격이 바뀌었어요'
+      : error
+        ? '주문을 보내지 못했어요'
+        : app.demo
+          ? '결제하고 주문을 완료해요'
+          : '주문 내용을 확인해 주세요';
 
   return (
     <Screen
@@ -83,17 +82,17 @@ export default function Review() {
       voice={false}
       reading
       footer={
-        app.items.length > 0 && app.connection && !locked ? (
+        app.items.length > 0 && app.connection && !recovering ? (
           <>
             <Button
               size="lg"
               className="w-full justify-between"
-              disabled={!diningOption || app.busy || !!app.store?.orderingPaused}
+              disabled={locked || !diningOption || app.busy || !!app.store?.orderingPaused}
               onPress={() => void submit()}
             >
               <Text>{money(checkedCart.total)}</Text>
               <Text className="shrink">
-                {priceChange ? '변경된 금액으로 주문 보내기' : '주문 완료'}
+                {sending ? '전송 중' : priceChange ? '변경된 금액으로 주문 보내기' : '주문 완료'}
               </Text>
               <Icon
                 as={ArrowRight}
@@ -106,30 +105,23 @@ export default function Review() {
         ) : undefined
       }
     >
-      {locked ? (
+      {sending && (
+        <Text accessibilityLiveRegion="polite">주문 전송 중입니다. 잠시 기다려 주세요.</Text>
+      )}
+      {recovering && (
         <>
-          <OrderProgress status="sending" />
-          {sending ? (
-            <Text accessibilityLiveRegion="polite">주문 전송 중입니다. 잠시 기다려 주세요.</Text>
-          ) : (
-            <>
-              <SubmissionRecovery />
-              <NavLink href="/help">직원에게 문의</NavLink>
-            </>
-          )}
-        </>
-      ) : (
-        <>
-          {app.store?.orderingPaused && <OrderingPaused />}
-          {!!error && (
-            <>
-              <OrderProgress status="failed" />
-              <Problem message={error} />
-            </>
-          )}
+          <SubmissionRecovery />
+          <NavLink href="/help">직원에게 문의</NavLink>
         </>
       )}
-      {!locked && app.items.length > 0 && app.connection ? (
+      {!locked && app.store?.orderingPaused && <OrderingPaused />}
+      {!locked && !!error && (
+        <>
+          <OrderProgress status="failed" />
+          <Problem message={error} />
+        </>
+      )}
+      {!recovering && app.items.length > 0 && app.connection ? (
         <>
           <Card className="shadow-none">
             <CardContent className="gap-4 pt-6">
@@ -139,7 +131,7 @@ export default function Review() {
                 </View>
                 <View className="min-w-0 flex-1 gap-1">
                   <Text className="text-sm font-semibold text-primary">주문 매장</Text>
-                  <Text translate={false} variant="h3">
+                  <Text translate={false} variant="h3" aria-level={2}>
                     {(language === 'en' && app.store?.nameEn) || app.store?.name}
                   </Text>
                   {!!venueAddress(app.store, language) && (
@@ -191,6 +183,7 @@ export default function Review() {
                       key={option}
                       variant={selected ? 'secondary' : 'outline'}
                       className="w-full justify-between"
+                      disabled={locked}
                       accessibilityRole="radio"
                       accessibilityLabel={t(diningLabels[option])}
                       accessibilityState={{ checked: selected }}
@@ -221,6 +214,7 @@ export default function Review() {
                       key={payment}
                       variant={selected ? 'secondary' : 'outline'}
                       className={`min-h-14 w-full justify-between px-4 py-3 ${selected ? 'border border-primary' : ''}`}
+                      disabled={locked}
                       accessibilityRole="radio"
                       accessibilityState={{ checked: selected }}
                       accessibilityLabel={paymentLabels[payment]}
@@ -252,13 +246,15 @@ export default function Review() {
             </View>
           )}
 
-          <NavLink href="/cart">장바구니로 돌아가 수정</NavLink>
+          {!locked && <NavLink href="/cart">장바구니로 돌아가 수정</NavLink>}
         </>
       ) : (
         !locked && (
           <Card className="shadow-none">
             <CardContent className="gap-3 pt-6">
-              <Text variant="h3">제출할 장바구니가 없어요</Text>
+              <Text variant="h3" aria-level={2}>
+                제출할 장바구니가 없어요
+              </Text>
               <Text variant="muted">메뉴를 선택한 뒤 다시 확인해 주세요.</Text>
               <NavLink href="/menu">메뉴 보기</NavLink>
             </CardContent>

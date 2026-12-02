@@ -1,5 +1,5 @@
 import { AppNavigation } from '@/components/app-navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Linking, Platform, ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
@@ -11,9 +11,9 @@ import { PlacePreview } from '@/components/place-preview';
 import { StoreCard } from '@/components/store-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Text } from '@/components/ui/text';
+import { Text, TextScaleContext } from '@/components/ui/text';
 import { Icon } from '@/components/ui/icon';
-import { SegmentedControl } from '@/components/ui/segmented-control';
+import { SegmentedControl, tabPanelProps } from '@/components/ui/segmented-control';
 import { VoiceSearch } from '@/components/voice-search';
 import { SubmissionRecovery } from '@/components/feedback';
 import { useApp } from '@/providers/app-provider';
@@ -25,7 +25,9 @@ import { displayPlace } from '@/lib/place-search';
 import { useTranslation } from '@/lib/i18n';
 import { errorMessage } from '@/lib/api';
 import { layout } from '@/lib/theme';
+import { cn } from '@/lib/utils';
 import { useScreenFocus } from '@/lib/use-screen-focus';
+import { appName, useDocumentTitle } from '@/lib/document-title';
 
 type Presentation = 'list' | 'map';
 
@@ -38,11 +40,35 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
   const mic = useRef<{ start: () => void }>(null);
   const heading = useRef(null);
   useScreenFocus(heading);
+  useDocumentTitle(t('매장 찾기'), t(appName));
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+  // Where focus goes when the search field closes: the results heading after a
+  // search, the search button after "close". Without this the field's removal
+  // leaves keyboard and screen-reader focus on the page body.
+  const resultsHeading = useRef(null);
+  const searchOpener = useRef(null);
+  const focusAfterSearch = useRef<'results' | 'opener' | null>(null);
   const [panelTop, setPanelTop] = useState(64);
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
+  // At large text the search row cannot fit the full placeholder beside its four
+  // buttons: the field gets its own line, and at the app's own large sizes (where
+  // "검색" was cut off) a shorter placeholder.
+  const appTextScale = useContext(TextScaleContext);
+  const largeText = appTextScale * fontScale > 1.3;
   const [submitted, setSubmitted] = useState('');
+  useEffect(() => {
+    if (Platform.OS !== 'web' || searchOpen || !focusAfterSearch.current) return;
+    const target = focusAfterSearch.current === 'results' ? resultsHeading : searchOpener;
+    focusAfterSearch.current = null;
+    const frame = requestAnimationFrame(() => {
+      const element = (target.current ?? searchOpener.current) as HTMLElement | null;
+      if (!element?.isConnected) return;
+      if (target === resultsHeading) element.setAttribute('tabindex', '-1');
+      element.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [searchOpen, submitted]);
   const [placeStatus, setPlaceStatus] = useState<PlaceSearchResult | null>(null);
   const [placeLoading, setPlaceLoading] = useState(false);
   const [placeError, setPlaceError] = useState('');
@@ -128,12 +154,9 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
   );
   const stores = useMemo(() => {
     const findingNearby = position && !submitted;
-    const nearbyRegistered =
-      findingNearby
-        ? registered.filter(
-            (store) => store.location && distanceM(position, store.location) <= 5000,
-          )
-        : registered;
+    const nearbyRegistered = findingNearby
+      ? registered.filter((store) => store.location && distanceM(position, store.location) <= 5000)
+      : registered;
     const local = filterStores(nearbyRegistered, submitted, 'all');
     const merged = findingNearby ? [...places, ...local] : [...local, ...places];
     const seen = new Set<string>();
@@ -237,6 +260,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
     if (submitted === next) setPlaceRevision((revision) => revision + 1);
     setSubmitted(next);
     setSelectedId(null);
+    if (searchOpen) focusAfterSearch.current = next ? 'results' : 'opener';
     setSearchOpen(false);
     setVoiceOpen(false);
     Keyboard.dismiss();
@@ -327,7 +351,9 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
     <>
       {!!placeError && (
         <View className="gap-3 rounded-2xl border border-border bg-card p-4">
-          <Text variant="h3">장소를 불러오지 못했어요</Text>
+          <Text variant="h3" aria-level={2}>
+            장소를 불러오지 못했어요
+          </Text>
           <Text accessibilityRole="alert">{placeError}</Text>
           <Button
             variant="outline"
@@ -368,7 +394,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
   const resultCount = (
     <View className="min-w-0 shrink gap-1">
       {!!submitted && (
-        <Text variant="h2" translate={false}>
+        <Text ref={resultsHeading} variant="h2" translate={false}>
           {language === 'en' ? `Results for “${submitted}”` : `“${submitted}” 검색 결과`}
         </Text>
       )}
@@ -380,7 +406,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
               ? '매장을 찾고 있어요…'
               : submitted && stores.length
                 ? t(`장소 ${stores.length}곳을 찾았어요`)
-                : t(`${stores.length} 개의 장소`)}
+                : t(`장소 ${stores.length}곳`)}
         </Text>
       )}
       {!!submitted && !emptyCatalog && (
@@ -402,7 +428,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
         (!!position && placeStatus.status === 'results')));
   const emptyResults = noResults && (
     <View className="gap-3 rounded-2xl border border-border bg-card p-4">
-      <Text variant="h3" accessibilityLiveRegion="polite">
+      <Text variant="h3" aria-level={2} accessibilityLiveRegion="polite">
         검색 결과가 없어요
       </Text>
       <Text variant="muted">다른 매장명이나 메뉴로 찾아보세요.</Text>
@@ -422,10 +448,14 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
     app.settings.saveRecentSearches === false
       ? []
       : (app.settings.recentSearches ?? []).filter(matchesDraft);
-  const suggestions = new Set<string>();
+  const suggestions = new globalThis.Map<string, '매장' | '메뉴'>();
   for (const store of registered) {
     const name = (language === 'en' && store.nameEn) || store.name;
-    if (matchesDraft(name)) suggestions.add(name);
+    if (matchesDraft(name)) suggestions.set(name, '매장');
+    for (const item of store.menuSuggestions ?? []) {
+      const term = (language === 'en' && item.nameEn) || item.name;
+      if (matchesDraft(term) && !suggestions.has(term)) suggestions.set(term, '메뉴');
+    }
   }
   const searchOptions = searchOpen && (recent.length > 0 || suggestions.size > 0) && (
     <View
@@ -448,16 +478,16 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
         {!!suggestions.size && <Text variant="h2">추천 검색어</Text>}
         {Array.from(suggestions)
           .slice(0, 6)
-          .map((term) => (
+          .map(([term, kind]) => (
             <Button
               key={term}
               variant="ghost"
               className="justify-between"
-              accessibilityLabel={`${term}, ${t('매장')}`}
+              accessibilityLabel={`${term}, ${t(kind)}`}
               onPress={() => search(term)}
             >
               <Text translate={false}>{term}</Text>
-              <Text variant="muted">매장</Text>
+              <Text variant="muted">{kind}</Text>
             </Button>
           ))}
       </ScrollView>
@@ -499,7 +529,12 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
               onLayout={({ nativeEvent: { layout } }) => setPanelTop(layout.y + layout.height)}
             >
               {searchOpen ? (
-                <View className="min-h-[56px] flex-row items-center gap-1 rounded-[14px] border border-search-border bg-card px-2 web:focus-within:ring-2 web:focus-within:ring-ring">
+                <View
+                  className={cn(
+                    'min-h-[56px] flex-row items-center gap-1 rounded-[14px] border border-search-border bg-card px-2 web:focus-within:ring-2 web:focus-within:ring-ring',
+                    largeText && 'flex-wrap py-1',
+                  )}
+                >
                   <Button
                     variant="secondary"
                     size="icon"
@@ -514,13 +549,23 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
                       accessible={false}
                     />
                   </Button>
-                  <View className="min-w-0 flex-1 flex-row items-center">
+                  <View
+                    className={cn(
+                      'min-w-0 flex-1 flex-row items-center',
+                      largeText && 'order-first basis-full',
+                    )}
+                  >
                     <Input
                       autoFocus
+                      role="searchbox"
+                      inputMode="search"
                       className="min-h-12 min-w-0 flex-1 border-0 bg-transparent px-1 web:focus-visible:ring-0 web:focus-visible:ring-offset-0"
                       accessibilityLabel="매장 또는 메뉴 검색"
+                      accessibilityHint={t(
+                        '매장 이름이나 메뉴 이름을 입력하고 검색 실행을 눌러 주세요.',
+                      )}
                       maxLength={100}
-                      placeholder={t('매장 또는 메뉴 검색')}
+                      placeholder={appTextScale > 1.3 ? '검색어 입력' : '매장 또는 메뉴 검색'}
                       value={query}
                       onChangeText={setQuery}
                       returnKeyType="search"
@@ -557,7 +602,10 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
                     variant="ghost"
                     size="icon"
                     accessibilityLabel="검색 닫기"
-                    onPress={() => setSearchOpen(false)}
+                    onPress={() => {
+                      focusAfterSearch.current = 'opener';
+                      setSearchOpen(false);
+                    }}
                   >
                     <Icon as={X} size={21} accessible={false} />
                   </Button>
@@ -579,26 +627,25 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
                     />
                   </Button>
                   <Button
+                    ref={searchOpener}
                     variant="ghost"
                     className="min-h-12 min-w-0 flex-1 justify-start px-2 py-1"
-                    accessibilityLabel="매장 또는 메뉴 검색"
-                    accessibilityState={{ expanded: false }}
+                    // Opens the search field in place; it is not a disclosure, so no expanded state.
+                    accessibilityLabel={
+                      submitted
+                        ? `${t('매장 또는 메뉴 검색')}, ${submitted}`
+                        : '매장 또는 메뉴 검색'
+                    }
+                    accessibilityHint="검색어 입력 창을 열어요."
                     onPress={openSearch}
                   >
+                    {/* Wraps instead of cutting off "검색" at large text. */}
                     {submitted ? (
-                      <Text
-                        translate={false}
-                        className="flex-1 text-left text-base font-normal"
-                        numberOfLines={1}
-                      >
+                      <Text translate={false} className="flex-1 text-left text-base font-normal">
                         {submitted}
                       </Text>
                     ) : (
-                      <Text
-                        variant="muted"
-                        className="flex-1 text-left text-base font-normal"
-                        numberOfLines={1}
-                      >
+                      <Text variant="muted" className="flex-1 text-left text-base font-normal">
                         매장 또는 메뉴 검색
                       </Text>
                     )}
@@ -614,20 +661,15 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
               )}
             </View>
             {searchOptions}
-            {!searchOpen && !app.connection && (
-              <View className="px-6 pt-2">
-                <Button variant="secondary" onPress={() => router.push('/connect')}>
-                  <Text>키오스크 연결</Text>
-                </Button>
-              </View>
-            )}
             <View className="px-3 py-2">
               <SegmentedControl
+                tabs
                 mapChoice
                 value={view}
                 onChange={(next) => void changeView(next)}
                 disabled={savingView}
                 label={t('매장 보기 방식')}
+                panelId="explore-panel"
                 options={[
                   { value: 'list', label: '글 지도', icon: ReceiptText },
                   { value: 'map', label: '그림 지도', icon: MapPin },
@@ -646,7 +688,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
                 )}
               </View>
             )}
-            <View className="min-h-0 flex-1">
+            <View className="min-h-0 flex-1" {...tabPanelProps('explore-panel', view)}>
               {view === 'map' && (
                 <View className="flex-1">
                   <StoreMap

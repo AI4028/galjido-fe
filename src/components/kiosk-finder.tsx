@@ -1,7 +1,7 @@
 import { ArrowUp, Bluetooth, Compass, Volume2 } from 'lucide-react-native';
+import { useGuidanceNotice } from '@/lib/use-guidance-notice';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { BoardMap } from '@/components/board-setup';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -52,7 +52,7 @@ type Props = {
  * ("LK…") and position boards B and C ("LA…B/C"). Staff set the boards up once
  * (`/kiosk-boards`); the layout comes from the server by the kiosk id heard.
  * The phone's position from all three signals gives the arrow, which turns
- * with the compass (or the walking direction without one), and the room map.
+ * with the compass (or the walking direction without one).
  * Web: Android Chrome with the experimental Web Platform features flag.
  */
 export function KioskFinder({ heading, compassStatus, allowCompass, onBeacon }: Props) {
@@ -66,6 +66,7 @@ export function KioskFinder({ heading, compassStatus, allowCompass, onBeacon }: 
   const [position, setPosition] = useState<Position | null>(null);
   const [now, setNow] = useState(Date.now());
   const lastSpoken = useRef('');
+  const { focused, say } = useGuidanceNotice();
 
   const onReading = useCallback((rssi: number) => {
     const at = Date.now();
@@ -176,7 +177,7 @@ export function KioskFinder({ heading, compassStatus, allowCompass, onBeacon }: 
               : !here
                 ? '보드 3개로 위치를 찾는 중이에요.'
                 : facing == null
-                  ? '나침반이 없어요. 몇 걸음 걸으면 걷는 방향으로 화살표가 나타나요. 지도에도 방향이 보여요.'
+                  ? '나침반이 없어요. 몇 걸음 걸으면 걷는 방향으로 화살표가 나타나요.'
                   : heading == null
                     ? '화살표: 보드 3개와 걷는 방향으로 찾았어요 (나침반 없음)'
                     : '';
@@ -192,12 +193,16 @@ export function KioskFinder({ heading, compassStatus, allowCompass, onBeacon }: 
           : `${beacon.kioskId} 키오스크 신호를 찾았어요. ${withCopula(step?.label ?? '')}`;
 
   useEffect(() => {
+    if (!focused) {
+      lastSpoken.current = '';
+      return;
+    }
     if (!sentence) return;
     const key = sentence.replace(/\d+시 방향/, '');
     if (key === lastSpoken.current) return;
     lastSpoken.current = key;
-    app.announce(sentence);
-  }, [sentence, app]);
+    say(sentence);
+  }, [sentence, focused, say]);
 
   async function begin() {
     // Start the scan first, straight from the tap: Chrome refuses a scan that
@@ -211,7 +216,9 @@ export function KioskFinder({ heading, compassStatus, allowCompass, onBeacon }: 
     <View className="gap-4">
       {state === 'unsupported' && (
         <View className="gap-2 rounded-2xl border border-border bg-card p-5">
-          <Text variant="h4">이 브라우저는 블루투스 신호를 읽을 수 없어요</Text>
+          <Text variant="h4" aria-level={2}>
+            이 브라우저는 블루투스 신호를 읽을 수 없어요
+          </Text>
           <Text>Android 휴대폰의 Chrome에서만 테스트할 수 있어요.</Text>
           <Text>1. Chrome 주소창에 chrome://flags 를 입력해요.</Text>
           <Text>2. Experimental Web Platform features 를 Enabled로 바꿔요.</Text>
@@ -231,16 +238,16 @@ export function KioskFinder({ heading, compassStatus, allowCompass, onBeacon }: 
       {(state === 'idle' || state === 'denied' || state === 'failed') && (
         <Button variant="default" onPress={() => void begin()}>
           <Icon as={Bluetooth} size={19} className="text-primary-foreground" accessible={false} />
-          <Text>키오스크 신호 찾기 시작</Text>
+          <Text>매장 신호 찾기</Text>
         </Button>
       )}
 
       {state === 'scanning' && (
         <View className="items-center gap-3 rounded-3xl bg-card p-6">
-          {!beacon && <Text>키오스크 신호를 찾는 중이에요. 키오스크 쪽으로 가까이 가 보세요.</Text>}
+          {!beacon && <Text>매장 신호를 찾는 중이에요. 매장 쪽으로 가까이 가 보세요.</Text>}
           {beacon && (
             <>
-              <Text variant="h3">{`${beacon.kioskId} 키오스크`}</Text>
+              <Text variant="h3" aria-level={2}>{`${beacon.kioskId} 키오스크`}</Text>
               <View
                 testID="kiosk-tile"
                 className={cn(
@@ -290,7 +297,6 @@ export function KioskFinder({ heading, compassStatus, allowCompass, onBeacon }: 
                   {status}
                 </Text>
               )}
-              {here && setup && <BoardMap setup={setup} position={here} />}
             </>
           )}
         </View>

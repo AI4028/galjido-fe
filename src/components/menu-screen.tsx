@@ -1,6 +1,6 @@
 import { menuDescription } from '@/lib/catalog';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import { Link, router, useFocusEffect } from 'expo-router';
 import { Bookmark, ShoppingBag } from 'lucide-react-native';
 import { ItemOptionsSheet } from './item-options-sheet';
@@ -13,6 +13,7 @@ import { Text } from './ui/text';
 import { errorMessage } from '@/lib/api';
 import { money } from '@/lib/cart';
 import { useTranslation } from '@/lib/i18n';
+import type { Store } from '@/lib/types';
 import { useSavedMenus } from '@/lib/use-saved-menus';
 import { voiceSelection } from '@/lib/voice';
 import { useApp } from '@/providers/app-provider';
@@ -29,9 +30,9 @@ export function MenuScreen({
   const app = useApp();
   const { language, t } = useTranslation();
   const savedMenus = useSavedMenus(app.api.base);
-  const id = storeId || app.connection?.storeId;
-  const pairedSessionId =
-    app.connection?.kioskId && app.connection.storeId === id ? app.connection.sessionId : undefined;
+  const id = storeId || app.store?.storeId;
+  const connectedStoreId = app.connection?.storeId;
+  const [preview, setPreview] = useState<{ base: string; store: Store } | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(!!id);
   const [revision, setRevision] = useState(0);
@@ -44,14 +45,18 @@ export function MenuScreen({
   useEffect(() => setCategory(null), [id]);
   useEffect(() => {
     let active = true;
-    if (!id || !pairedSessionId) {
+    if (!id) {
       setLoading(false);
       return;
     }
     setLoading(true);
     setError('');
-    void app
-      .selectStore(id)
+    const request =
+      connectedStoreId && connectedStoreId !== id ? app.api.store(id) : app.selectStore(id);
+    void request
+      .then((store) => {
+        if (active) setPreview({ base: app.api.base, store });
+      })
       .catch((reason) => {
         if (active) setError(errorMessage(reason));
       })
@@ -61,10 +66,15 @@ export function MenuScreen({
     return () => {
       active = false;
     };
-  }, [id, pairedSessionId, app.api, revision]);
+  }, [id, connectedStoreId, app.api, revision]);
 
-  const store = pairedSessionId && app.store?.storeId === id ? app.store : null;
+  const previewStore = preview?.base === app.api.base ? preview.store : null;
+  const store =
+    app.store?.storeId === id ? app.store : previewStore?.storeId === id ? previewStore : null;
   const storeName = store && (language === 'en' ? store.nameEn || store.name : store.name);
+  const cartStoreName =
+    app.store && (language === 'en' ? app.store.nameEn || app.store.name : app.store.name);
+  const differentCartStore = !!connectedStoreId && !!store && connectedStoreId !== store.storeId;
   const menu = store?.menu ?? [];
   const categories = [...new Set(menu.map((item) => item.category))];
   const activeCategory = category && categories.includes(category) ? category : categories[0];
@@ -75,25 +85,6 @@ export function MenuScreen({
   function closeSheet() {
     setSelected(null);
     if (initialItemId) router.replace({ pathname: '/menu', params: { storeId } });
-  }
-
-  if (!pairedSessionId) {
-    return (
-      <Screen
-        title="키오스크에 연결해 주세요"
-        subtitle="연결하면 매장 메뉴를 보고 주문할 수 있어요."
-        voice={false}
-      >
-        <SubmissionRecovery />
-        <NavLink
-          href={{ pathname: '/connect', params: { storeId: id, itemId: initialItemId } }}
-          variant="default"
-        >
-          키오스크 연결
-        </NavLink>
-        <NavLink href="/">매장 둘러보기</NavLink>
-      </Screen>
-    );
   }
 
   return (
@@ -118,6 +109,11 @@ export function MenuScreen({
                 variant="secondary"
                 size="lg"
                 className="min-h-16 flex-wrap justify-between gap-3"
+                accessibilityLabel={
+                  qty
+                    ? `${t('장바구니 보기')}, ${t(`${qty}개`)}, ${t(money(app.cart.total))}`
+                    : t('장바구니 비어 있음')
+                }
               >
                 <View className="min-w-0 flex-1 flex-row items-center gap-2">
                   <Icon as={ShoppingBag} className="text-primary" size={24} accessible={false} />
@@ -125,7 +121,11 @@ export function MenuScreen({
                     <Text className="font-bold text-primary-foreground">{qty}</Text>
                   </View>
                   <Text translate={false} className="shrink text-left">
-                    {qty ? t('장바구니 보기') : t('장바구니 비어 있음')}
+                    {qty
+                      ? differentCartStore && cartStoreName
+                        ? `${cartStoreName} · ${t('장바구니 보기')}`
+                        : t('장바구니 보기')
+                      : t('장바구니 비어 있음')}
                   </Text>
                 </View>
                 <Text className="text-lg font-extrabold text-foreground">
@@ -186,9 +186,10 @@ export function MenuScreen({
             </Text>
           )}
           {!!categories.length && (
+            // Categories switch the list below, so they are tabs, not radio buttons.
             <View
               className="flex-row flex-wrap gap-2"
-              accessibilityRole="radiogroup"
+              accessibilityRole="tablist"
               accessibilityLabel={t('메뉴 분류')}
             >
               {categories.map((entry) => {
@@ -199,8 +200,8 @@ export function MenuScreen({
                     key={entry}
                     variant={checked ? 'default' : 'outline'}
                     size="sm"
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked }}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: checked }}
                     accessibilityLabel={`${t(entry)}, ${t(`${count}개`)}`}
                     onPress={() => setCategory(entry)}
                   >
@@ -221,7 +222,9 @@ export function MenuScreen({
           )}
           {!loading && !menu.length && (
             <View className="gap-1 rounded-2xl border border-border bg-card p-4">
-              <Text variant="h3">메뉴가 아직 없어요</Text>
+              <Text variant="h3" aria-level={2}>
+                메뉴가 아직 없어요
+              </Text>
               <Text variant="muted">매장 직원에게 주문 방법을 확인해 주세요.</Text>
             </View>
           )}
@@ -270,13 +273,9 @@ export function MenuScreen({
                     size="sm"
                     className="self-start"
                     disabled={!savedMenus.ready}
-                    {...(Platform.OS === 'web'
-                      ? { role: 'button' as const, 'aria-pressed': saved }
-                      : {
-                          accessibilityRole: 'togglebutton' as const,
-                          accessibilityState: { checked: saved },
-                        })}
-                    accessibilityLabel={`${name}, ${t('메뉴 저장')}`}
+                    // The name says the action, like the visible text; a pressed state
+                    // on top of "저장 해제" read as the opposite of what it does.
+                    accessibilityLabel={`${name}, ${t(saved ? '메뉴 저장 해제' : '메뉴 저장')}`}
                     onPress={() =>
                       void savedMenus
                         .toggle({

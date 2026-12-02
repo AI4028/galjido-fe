@@ -18,6 +18,8 @@ import { spokenQuantity, voiceSelection } from '@/lib/voice';
 import { useApp } from '@/providers/app-provider';
 
 export type CartEdit = { index: number; original: CartItem };
+// Appended to every other message so the live region re-reads repeated text.
+const noBreakSpace = String.fromCharCode(0xa0);
 
 function recognizeOptions(item: MenuItem, text: string, current: Options): Options {
   const normalized = text.toLowerCase().replace(/\s/g, '');
@@ -70,23 +72,38 @@ export function ItemOptionsSheet({
   const [qty, setQty] = useState(() =>
     Math.max(1, Math.min(10, edit?.original.qty ?? voiceSelection(speech, []).qty)),
   );
+  const [changeFeedback, setChangeFeedback] = useState({ text: '', count: 0 });
   const [missing, setMissing] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [sessionToReplace, setSessionToReplace] = useState<string | null>(null);
   const savingRef = useRef(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const groupHeaders = useRef<Record<string, ComponentRef<typeof View> | null>>({});
   const groupPositions = useRef<Record<string, number>>({});
   const name = language === 'en' ? item.nameEn || item.name : item.name;
+  const newStoreName = language === 'en' ? store.nameEn || store.name : store.name;
   const orderReady =
-    !!app.connection?.kioskId &&
-    app.connection.storeId === store.storeId &&
     item.available &&
     !store.orderingPaused &&
     store.hasOrderTerminal !== false &&
     !app.pendingSubmission;
   const blocked = app.busy || saving;
   const estimated = money(estimate(item, qty, options));
+
+  // Each change is read as one short phrase from the sheet's own live region:
+  // what changed and the new amount, not the whole sheet again. The screen's
+  // notice is behind the dialog and hidden from screen readers while it is open.
+  function tell(message: string) {
+    if (Platform.OS === 'web')
+      setChangeFeedback((previous) => ({ text: message, count: previous.count + 1 }));
+    else AccessibilityInfo.announceForAccessibility(message);
+  }
+
+  function changeQuantity(value: number) {
+    setQty(value);
+    tell(`${t(`${value}개`)}, ${t(money(estimate(item, value, options)))}`);
+  }
 
   function focusGroup(id: string) {
     scroll.current?.scrollTo({ y: groupPositions.current[id] ?? 0 });
@@ -97,7 +114,7 @@ export function ItemOptionsSheet({
     });
   }
 
-  async function save() {
+  async function save(changeStore = false) {
     if (savingRef.current || !orderReady || app.busy) return;
     const required = item.options.find((group) => {
       const value = options[group.id];
@@ -116,14 +133,29 @@ export function ItemOptionsSheet({
       return;
     }
     setError('');
+    const otherSession = app.connection?.storeId !== store.storeId ? app.connection : null;
+    if (changeStore && sessionToReplace !== app.connection?.sessionId) {
+      setSessionToReplace(null);
+      setError('장바구니가 변경되었어요. 다시 확인해 주세요.');
+      return;
+    }
+    if (otherSession && !changeStore) {
+      setSessionToReplace(otherSession.sessionId);
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
     try {
       const line = { itemId: item.id, qty, options };
       const next = edit
         ? replaceCartItem(app.items, edit.index, edit.original, line)
-        : [...app.items, line];
-      await app.updateCart(next, store.storeId);
+        : otherSession
+          ? [line]
+          : [...app.items, line];
+      // Another store's cart is replaced (its session ends once the new cart is saved).
+      if (otherSession)
+        await app.updateCart(next, store.storeId, undefined, otherSession.sessionId);
+      else await app.updateCart(next, store.storeId);
       onClose();
     } catch (reason) {
       setError(errorMessage(reason));
@@ -159,14 +191,70 @@ export function ItemOptionsSheet({
     return false;
   }
 
+  const close = () => {
+    if (savingRef.current) return;
+    if (sessionToReplace !== null) {
+      setSessionToReplace(null);
+      setError('');
+    } else onClose();
+  };
+
+  if (sessionToReplace !== null) {
+    return (
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open) close();
+        }}
+      >
+        <DialogContent key="store-change" presentation="sheet">
+          <DialogTitle>장바구니의 매장과 선택한 매장이 달라요</DialogTitle>
+          <ScrollView className="shrink" contentContainerClassName="gap-3">
+            <DialogDescription>
+              {newStoreName} · {t('새 매장으로 바꾸면 기존 장바구니가 비워져요.')}
+            </DialogDescription>
+            {!!error && <Problem message={error} />}
+            <Button variant="outline" disabled={blocked} onPress={close}>
+              <Text>기존 장바구니 유지</Text>
+            </Button>
+            <Button disabled={blocked || !orderReady} onPress={() => void save(true)}>
+              <Text>비우고 이 메뉴 담기</Text>
+            </Button>
+            {app.settings.voiceInput && (
+              <VoiceControls
+                onTranscript={(text) => {
+                  if (blocked) return true;
+                  const command = text
+                    .trim()
+                    .replace(/[.!?]+$/, '')
+                    .toLowerCase();
+                  if (command === t('비우고 이 메뉴 담기').toLowerCase()) void save(true);
+                  else if (
+                    [t('기존 장바구니 유지').toLowerCase(), t('취소').toLowerCase()].includes(
+                      command,
+                    )
+                  )
+                    close();
+                  return true;
+                }}
+              />
+            )}
+          </ScrollView>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) close();
       }}
     >
-      <DialogContent presentation="sheet" className="gap-3">
+      {/* The menu description is read once, after the title, instead of again with
+          every re-announcement of the dialog while choosing options. */}
+      <DialogContent presentation="sheet" className="gap-3" linkDescription={false}>
         <DialogTitle>{edit ? '담긴 메뉴 수정' : <>{name}</>}</DialogTitle>
         <ScrollView
           ref={scroll}
@@ -213,6 +301,11 @@ export function ItemOptionsSheet({
                   }}
                   accessible
                   accessibilityRole="header"
+                  // Under the sheet title (level 2).
+                  aria-level={3}
+                  accessibilityLabel={
+                    invalid ? t(`${group.name} 옵션을 선택해 주세요.`) : undefined
+                  }
                   tabIndex={-1}
                 >
                   <View className="flex-row flex-wrap items-baseline gap-x-2">
@@ -227,10 +320,7 @@ export function ItemOptionsSheet({
                     </Text>
                   </View>
                   {invalid && (
-                    <Text
-                      accessibilityRole="alert"
-                      className="text-destructive"
-                    >{`${group.name} 옵션을 선택해 주세요.`}</Text>
+                    <Text className="text-destructive">{`${group.name} 옵션을 선택해 주세요.`}</Text>
                   )}
                 </View>
                 <View
@@ -267,7 +357,7 @@ export function ItemOptionsSheet({
                           const next = { ...options };
                           if (group.type === 'multi') {
                             if (!selected && ids.length >= limit) {
-                              app.announce(`${t('최대')} ${t(`${limit}개`)}`);
+                              tell(`${t('최대')} ${t(`${limit}개`)}`);
                               return;
                             }
                             next[group.id] = selected
@@ -278,6 +368,13 @@ export function ItemOptionsSheet({
                           setOptions(next);
                           if (next[missing]?.length) setMissing('');
                           setError('');
+                          const value = next[group.id];
+                          const chosen = Array.isArray(value)
+                            ? value.includes(choice.id)
+                            : value === choice.id;
+                          tell(
+                            `${t(choice.name)} ${t(chosen ? '선택됨' : '선택 해제됨')}, ${t(money(estimate(item, qty, next)))}`,
+                          );
                         }}
                       >
                         <Icon
@@ -312,7 +409,14 @@ export function ItemOptionsSheet({
         </ScrollView>
         <View className="gap-2 border-t border-border pt-2">
           <Text className="font-bold">수량</Text>
-          <QuantityStepper qty={qty} onChange={setQty} disabled={blocked} />
+          <QuantityStepper qty={qty} onChange={changeQuantity} disabled={blocked} />
+          {Platform.OS === 'web' && (
+            <Text className="sr-only" aria-live="polite" aria-atomic translate={false}>
+              {/* Every other message ends in a no-break space, so repeats are read again. */}
+              {changeFeedback.text &&
+                `${changeFeedback.text}${changeFeedback.count % 2 ? noBreakSpace : ''}`}
+            </Text>
+          )}
           <Button
             size="lg"
             variant={missing ? 'secondary' : 'default'}
@@ -320,11 +424,7 @@ export function ItemOptionsSheet({
             onPress={() => void save()}
           >
             <Text className="shrink text-center">
-              {missing
-                ? t(
-                    `${item.options.find((group) => group.id === missing)?.name} 옵션을 선택해 주세요.`,
-                  )
-                : `${t(`${qty}개`)} · ${t(estimated)} ${t(edit ? '수정 완료' : '담기')}`}
+              {`${t(`${qty}개`)} · ${t(estimated)} ${t(edit ? '수정 완료' : '담기')}`}
             </Text>
           </Button>
         </View>

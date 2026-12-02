@@ -1,10 +1,17 @@
 import { AppNavigation } from './app-navigation';
-import { useState, useCallback, useRef, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Platform, ScrollView, View } from 'react-native';
+import { useState, useCallback, useContext, useRef, type ReactNode } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Platform,
+  ScrollView,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { Link, router, useFocusEffect, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, type LucideIcon } from 'lucide-react-native';
-import { Text } from './ui/text';
+import { Text, TextScaleContext } from './ui/text';
 import { Button, type ButtonProps } from './ui/button';
 import { Icon } from './ui/icon';
 import { VoiceControls } from './voice-controls';
@@ -13,6 +20,7 @@ import { cn } from '@/lib/utils';
 import { brandColors, layout } from '@/lib/theme';
 import { useTranslation } from '@/lib/i18n';
 import { useScreenFocus } from '@/lib/use-screen-focus';
+import { appName, useDocumentTitle } from '@/lib/document-title';
 
 export function NavLink({
   href,
@@ -28,8 +36,13 @@ export function NavLink({
 } & Omit<ButtonProps, 'children'>) {
   return (
     <Link href={href} asChild>
-      {/* Link marks its child as a link; these look and act like the buttons around them. */}
-      <Button role="button" variant={variant} className={cn('gap-2', className)} {...props}>
+      {/* These change pages, so they are real links (<a href>) styled like buttons. */}
+      <Button
+        accessibilityRole="link"
+        variant={variant}
+        className={cn('gap-2', className)}
+        {...props}
+      >
         {icon && (
           <Icon
             as={icon}
@@ -93,6 +106,11 @@ export function Screen({
   );
   const heading = useRef(null);
   useScreenFocus(heading);
+  // At large text a fixed footer plus the tab bar can cover a third of a phone
+  // screen; let the footer scroll with the page instead.
+  const { height, fontScale } = useWindowDimensions();
+  const footerScrolls = useContext(TextScaleContext) * fontScale > 1.3 && height < 900;
+  useDocumentTitle(t(title), t(appName));
   return (
     <SafeAreaView className="flex-1 bg-card" edges={['top', 'left', 'right']}>
       <View className="flex-1 bg-background">
@@ -151,20 +169,26 @@ export function Screen({
                     <Text variant="muted">잠시만 기다려 주세요.</Text>
                   </View>
                 )}
-                {!!app.notice && (
-                  <View className="rounded-2xl border border-primary bg-secondary p-4">
-                    <Text accessibilityLiveRegion={Platform.OS === 'web' ? 'polite' : undefined}>
-                      {app.notice}
-                    </Text>
-                  </View>
-                )}
+                <View
+                  className={Platform.OS === 'web' ? 'contents' : undefined}
+                  style={Platform.OS !== 'web' && !app.notice ? { display: 'none' } : undefined}
+                  aria-live={Platform.OS === 'web' && focused ? 'polite' : undefined}
+                  aria-atomic={Platform.OS === 'web' ? true : undefined}
+                >
+                  {!!app.notice && (
+                    <View className="rounded-2xl border border-primary bg-secondary p-4">
+                      <Text>{app.notice}</Text>
+                    </View>
+                  )}
+                </View>
                 {children}
                 {voice && app.settings.voiceInput && focused && (
                   <VoiceControls onTranscript={onTranscript} />
                 )}
+                {footer && footerScrolls && <View className="gap-2">{footer}</View>}
               </View>
             </ScrollView>
-            {footer && (
+            {footer && !footerScrolls && (
               <View className="shrink-0 border-t border-border bg-card px-4 py-2 sm:px-7">
                 <View className="mx-auto w-full gap-2" style={{ maxWidth }}>
                   {footer}

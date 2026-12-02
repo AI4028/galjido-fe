@@ -1,12 +1,13 @@
+import { useGuidanceNotice } from '@/lib/use-guidance-notice';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
-import { useLocalSearchParams } from 'expo-router';
-import { ArrowUp, Compass, List, MapPin, Volume2 } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { List, MapPin, Volume2 } from 'lucide-react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { Problem } from '@/components/feedback';
 import { KioskFinder } from '@/components/kiosk-finder';
-import { NavLink, Screen } from '@/components/screen';
+import { Screen } from '@/components/screen';
 import { SpokenGroup } from '@/components/spoken-group';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -29,6 +30,12 @@ type RouteState = 'waiting' | 'loading' | 'ready' | 'unavailable';
 const ANNOUNCE_EVERY_MS = 6000;
 /** Ask for a new route at most this often after leaving the line. */
 const REROUTE_EVERY_MS = 20000;
+/**
+ * A failed route request (timeout, or our or 길동무's per-minute limit, which all
+ * users share upstream) is tried again after these delays. Meanwhile the
+ * straight-line arrow guides; a definite "no route" is not retried.
+ */
+const ROUTE_RETRY_MS = [10000, 20000, 40000];
 const ARRIVED = '매장 근처에 도착했어요. 입구는 매장 안내나 직원에게 확인해 주세요.';
 
 /**
@@ -62,11 +69,12 @@ export default function Direction() {
   const [error, setError] = useState('');
   const [fix, setFix] = useState<Fix | null>(null);
   const [locationState, setLocationState] = useState<LocationState>('asking');
+  // The compass is for the Bluetooth kiosk finder only; GPS guidance doesn't use it.
   const { heading, status: compassStatus, request: allowCompass } = useHeading(!!storeId);
   const [route, setRoute] = useState<WalkRoute | null>(null);
   const [routeState, setRouteState] = useState<RouteState>('waiting');
   const [routeFrom, setRouteFrom] = useState<Position | null>(null);
-  const [manualArrival, setManualArrival] = useState(false);
+  const [routeRetrying, setRouteRetrying] = useState(false);
   const [bleHeard, setBleHeard] = useState(false);
   const lastSpoken = useRef({ key: '', at: 0 });
   const arrivedOnce = useRef(false);
@@ -94,8 +102,10 @@ export default function Direction() {
     };
   }, [storeId, directoryPlace, app.api, app.store]);
 
+  const { focused, say } = useGuidanceNotice();
+
   useEffect(() => {
-    if (!store?.location) return;
+    if (!store?.location || !focused) return;
     let subscription: { remove: () => void } | null = null;
     let cancelled = false;
     void (async () => {
@@ -126,7 +136,7 @@ export default function Direction() {
       cancelled = true;
       subscription?.remove();
     };
-  }, [store?.location]);
+  }, [store?.location, focused]);
 
   const venue = store?.location ?? null;
 
@@ -135,37 +145,53 @@ export default function Direction() {
     if (fix && venue && !routeFrom) setRouteFrom({ lat: fix.lat, lng: fix.lng });
   }, [fix, venue, routeFrom]);
 
-  useEffect(() => {
-    if (!routeFrom || !venue) return;
-    let active = true;
-    lastRouteAt.current = Date.now();
-    // While re-routing, the old route stays on screen.
-    setRouteState((current) => (current === 'ready' ? current : 'loading'));
-    Promise.resolve()
-      .then(() => app.api.walkRoute(routeFrom, venue, language))
-      .then((next) => {
-        if (!active) return;
-        if (next.status === 'ok' && next.steps.length) {
-          stepFloor.current = 0;
-          offRoute.current = 0;
-          setRoute(next);
-          setRouteState('ready');
-        } else {
-          setRoute(null);
-          setRouteState('unavailable');
+  // Each focused visit owns its requests and retry timer, including during tab changes.
+  useFocusEffect(
+    useCallback(() => {
+      if (!routeFrom || !venue) return;
+      let active = true;
+      let retries = 0;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+
+      const fetchRoute = async () => {
+        lastRouteAt.current = Date.now();
+        try {
+          const next = await app.api.walkRoute(routeFrom, venue, language);
+          if (!active) return;
+          setRouteRetrying(false);
+          if (next.status === 'ok' && next.steps.length) {
+            stepFloor.current = 0;
+            offRoute.current = 0;
+            setRoute(next);
+            setRouteState('ready');
+          } else {
+            setRoute(null);
+            setRouteState('unavailable');
+          }
+        } catch {
+          if (!active) return;
+          setRouteState((current) => (current === 'ready' ? current : 'unavailable'));
+          const delay = ROUTE_RETRY_MS[retries++];
+          setRouteRetrying(delay !== undefined);
+          if (delay !== undefined) timer = setTimeout(fetchRoute, delay);
         }
-      })
-      .catch(() => {
-        if (active) setRouteState((current) => (current === 'ready' ? current : 'unavailable'));
-      });
-    return () => {
-      active = false;
-    };
-  }, [routeFrom, venue, language, app.api]);
+      };
+
+      setRouteRetrying(false);
+      setRouteState((current) =>
+        current === 'ready' || current === 'unavailable' ? current : 'loading',
+      );
+      void fetchRoute();
+      return () => {
+        active = false;
+        clearTimeout(timer);
+      };
+    }, [routeFrom, venue, language, app.api]),
+  );
 
   const progress = route && fix ? routeProgress(route.steps, fix, stepFloor.current) : null;
   useEffect(() => {
-    if (!route || !fix) return;
+    if (!route || !fix || !focused) return;
     const here = routeProgress(route.steps, fix, stepFloor.current);
     if (!here) return;
     stepFloor.current = Math.max(stepFloor.current, here.step);
@@ -173,21 +199,20 @@ export default function Direction() {
     // Two fixes in a row off the line, so one GPS jump doesn't re-route.
     if (offRoute.current >= 2 && Date.now() - lastRouteAt.current > REROUTE_EVERY_MS) {
       offRoute.current = 0;
-      app.announce('경로를 벗어나 새 경로를 찾고 있어요.');
+      say('경로를 벗어나 새 경로를 찾고 있어요.');
       setRouteFrom({ lat: fix.lat, lng: fix.lng });
     }
-  }, [fix, route, app]);
+  }, [fix, route, focused, say]);
 
   const radius = arrivalRadius(fix?.accuracy);
   const arrived =
-    manualArrival ||
     (!!fix && !!venue && distanceM(fix, venue) <= radius) ||
     (!!progress && progress.remainingM <= radius && progress.offRouteM < 30);
   const instruction = route && progress ? currentInstruction(route.steps, progress) : null;
   const upcoming = route && progress ? route.steps.slice(progress.step + 1) : [];
   const straight =
     routeState === 'unavailable' && fix && venue
-      ? guidance(fix, venue, heading, fix.accuracy)
+      ? guidance(fix, venue, null, fix.accuracy) // GPS uses compass directions, not the phone's compass
       : null;
 
   // One voice at a time: the kiosk finder speaks once its signal is heard.
@@ -210,18 +235,22 @@ export default function Direction() {
           : null;
 
   useEffect(() => {
+    if (!focused) {
+      lastSpoken.current = { key: '', at: 0 };
+      return;
+    }
     if (!speech || speech.key === lastSpoken.current.key) return;
     const now = Date.now();
     const turned = lastSpoken.current.key.split('|')[0] !== speech.key.split('|')[0];
     if (!speech.urgent && !turned && now - lastSpoken.current.at < ANNOUNCE_EVERY_MS) return;
     lastSpoken.current = { key: speech.key, at: now };
-    app.announce(speech.text);
+    say(speech.text);
     if (speech.key === 'arrived' && !arrivedOnce.current) {
       arrivedOnce.current = true;
       if (Platform.OS !== 'web')
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     }
-  }, [speech?.key, speech?.text, speech?.urgent, app]);
+  }, [speech?.key, speech?.text, speech?.urgent, focused, say]);
 
   const displayName = store && (language === 'en' ? store.nameEn || store.name : store.name);
   const spokenNow = instruction?.sentence ?? straight?.sentence;
@@ -271,7 +300,9 @@ export default function Direction() {
               </View>
               {upcoming.length > 0 && (
                 <View className="gap-2">
-                  <Text variant="h4">이어서 갈 길</Text>
+                  <Text variant="h4" aria-level={2}>
+                    이어서 갈 길
+                  </Text>
                   {upcoming.map((step, index) => (
                     <SpokenGroup
                       key={`${progress.step + 1 + index}`}
@@ -302,8 +333,9 @@ export default function Direction() {
                 걷는 경로를 불러오지 못해 매장까지의 직선 방향으로 안내해요. 실제 길과 다를 수
                 있어요.
               </Text>
+              {routeRetrying && <Text variant="muted">잠시 후 걷는 경로를 다시 불러올게요.</Text>}
               <View className="items-center gap-2 rounded-3xl bg-card p-6">
-                <Text translate={false} variant="h3" className="text-center">
+                <Text translate={false} variant="h3" aria-level={2} className="text-center">
                   {displayName}
                 </Text>
                 <View
@@ -311,40 +343,16 @@ export default function Direction() {
                   accessible={false}
                   importantForAccessibility="no-hide-descendants"
                 >
-                  {heading != null ? (
-                    <View
-                      testID="direction-arrow"
-                      style={{ transform: [{ rotate: `${straight.relative ?? 0}deg` }] }}
-                    >
-                      <Icon as={ArrowUp} size={96} className="text-primary" />
-                    </View>
-                  ) : (
-                    <Icon as={Compass} size={72} className="text-primary" />
-                  )}
+                  <Icon as={MapPin} size={72} className="text-primary" />
                 </View>
                 <Text className="text-4xl font-bold">{straight.distance}</Text>
-                <Text className="text-center text-xl font-semibold">
-                  {straight.side
-                    ? `${straight.side} · ${straight.clock}시 방향`
-                    : `${straight.compass} 방향`}
-                </Text>
+                <Text className="text-center text-xl font-semibold">{`${straight.compass} 방향`}</Text>
                 {fix?.accuracy != null && fix.accuracy > 25 && (
                   <Text variant="muted" className="text-center">
                     위치 정확도가 낮아요 (약 {Math.round(fix.accuracy)}m). 건물 밖에서 더 정확해요.
                   </Text>
                 )}
               </View>
-              {compassStatus === 'needs-permission' && (
-                <Button variant="outline" onPress={() => void allowCompass()}>
-                  <Icon as={Compass} size={19} className="text-primary" accessible={false} />
-                  <Text>나침반 허용하고 화살표 보기</Text>
-                </Button>
-              )}
-              {compassStatus === 'unavailable' && (
-                <Text variant="muted">
-                  이 기기에서는 나침반을 쓸 수 없어 화살표 대신 방위로 안내해요.
-                </Text>
-              )}
             </>
           )}
           {!arrived && !!spokenNow && (
@@ -353,17 +361,6 @@ export default function Direction() {
               <Text>지금 안내 듣기</Text>
             </Button>
           )}
-          {!arrived && (instruction || straight) && (
-            <Button variant="outline" onPress={() => setManualArrival(true)}>
-              <Text>근처에 도착했어요</Text>
-            </Button>
-          )}
-          {venue && (
-            <Text variant="muted">
-              차도와 계단에 주의하고, 입구는 매장 안내나 직원에게 확인해 주세요.
-            </Text>
-          )}
-          {route && <Text variant="muted">경로 제공: 길동무</Text>}
         </>
       )}
     </View>
@@ -372,19 +369,16 @@ export default function Direction() {
   const kioskSection =
     storeId && !store?.directoryOnly ? (
       <View key="kiosk" className={bleHeard ? 'gap-3' : 'mt-4 gap-3 border-t border-border pt-6'}>
-        <Text variant="h3">매장 안에서: 키오스크 찾기</Text>
+        <Text variant="h3" aria-level={2}>
+          매장까지 자세한 길 안내
+        </Text>
         {bleScanSupported() ? (
-          <>
-            <Text variant="muted">
-              매장 가까이 오면 키오스크의 블루투스 신호로 방향과 거리를 안내해요.
-            </Text>
-            <KioskFinder
-              heading={heading}
-              compassStatus={compassStatus}
-              allowCompass={allowCompass}
-              onBeacon={setBleHeard}
-            />
-          </>
+          <KioskFinder
+            heading={heading}
+            compassStatus={compassStatus}
+            allowCompass={allowCompass}
+            onBeacon={setBleHeard}
+          />
         ) : (
           <Text variant="muted">
             이 기기에서는 키오스크 블루투스 신호를 읽을 수 없어요. 매장에 도착하면 직원에게 키오스크
@@ -404,16 +398,6 @@ export default function Direction() {
       {!storeId && <Text>안내할 매장을 먼저 선택해 주세요.</Text>}
       {/* Keyed so the kiosk finder keeps scanning when it moves to the top. */}
       {bleHeard ? [kioskSection, routeSection] : [routeSection, kioskSection]}
-      {storeId && (
-        <NavLink
-          href={{
-            pathname: '/guide',
-            params: directoryPlace ? { storeId, name, lat, lng } : { storeId },
-          }}
-        >
-          길 안내로 돌아가기
-        </NavLink>
-      )}
     </Screen>
   );
 }

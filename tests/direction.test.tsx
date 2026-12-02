@@ -1,5 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { createContext, useCallback, useContext, useState } from 'react';
+import { StyleSheet, Text } from 'react-native';
+import { KioskFinder } from '@/components/kiosk-finder';
+import * as scan from '@/lib/use-ble-scan';
 import {
   bearingDeg,
   clockPosition,
@@ -78,16 +81,41 @@ jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: require('reac
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
-jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({ storeId: 'gist-cafe' }) }));
+let mockFocused = true;
+const mockFocusListeners = new Set<() => void>();
+function mockFocus(focused: boolean) {
+  mockFocused = focused;
+  mockFocusListeners.forEach((notify) => notify());
+}
+jest.mock('expo-router', () => {
+  const { useEffect, useSyncExternalStore } = require('react');
+  const subscribe = (notify: () => void) => {
+    mockFocusListeners.add(notify);
+    return () => mockFocusListeners.delete(notify);
+  };
+  return {
+    useLocalSearchParams: () => ({ storeId: 'gist-cafe' }),
+    useFocusEffect: (effect: () => void | (() => void)) => {
+      const focused = useSyncExternalStore(subscribe, () => mockFocused);
+      useEffect(() => {
+        if (focused) return effect();
+      }, [effect, focused]);
+    },
+  };
+});
 jest.mock('expo-haptics', () => ({
   notificationAsync: jest.fn().mockResolvedValue(undefined),
   NotificationFeedbackType: { Success: 'success' },
 }));
+// `mockWalkTo` moves the phone to a new GPS fix.
+let mockWalkTo: (position: { lat: number; lng: number }) => void = () => {};
 jest.mock('expo-location', () => ({
   Accuracy: { High: 4 },
   requestForegroundPermissionsAsync: jest.fn().mockResolvedValue({ status: 'granted' }),
   watchPositionAsync: jest.fn(async (_options: unknown, callback: (r: unknown) => void) => {
-    callback({ coords: { latitude: 35.2272, longitude: 126.8433, accuracy: 5 } });
+    mockWalkTo = ({ lat, lng }) =>
+      callback({ coords: { latitude: lat, longitude: lng, accuracy: 5 } });
+    mockWalkTo({ lat: 35.2272, lng: 126.8433 });
     return { remove: jest.fn() };
   }),
 }));
@@ -121,28 +149,61 @@ const mockApp = {
       location: { lat: 35.2281, lng: 126.8433 },
     }),
     walkRoute: jest.fn(),
+    kioskInfo: jest.fn().mockResolvedValue({}),
   },
   announce: jest.fn(),
   readAloud: jest.fn(),
+  clearNotice: jest.fn(),
 };
-jest.mock('@/providers/app-provider', () => ({ useApp: () => mockApp }));
+const mockAppContext = createContext({
+  ...mockApp,
+  announce: (text: string) => mockApp.announce(text),
+  clearNotice: (text: string) => mockApp.clearNotice(text),
+});
+jest.mock('@/providers/app-provider', () => ({
+  useApp: () => require('react').useContext(mockAppContext),
+}));
+
+function NoticeProvider({ children }: { children: React.ReactNode }) {
+  const app = useContext(mockAppContext);
+  const [notice, setNotice] = useState('');
+  const announce = useCallback((message: string) => {
+    mockApp.announce(message);
+    setNotice(message);
+  }, []);
+  return (
+    <mockAppContext.Provider
+      value={{
+        ...app,
+        announce,
+        clearNotice: (message) => {
+          mockApp.clearNotice(message);
+          setNotice((current) => (current === message ? '' : current));
+        },
+      }}
+    >
+      <Text testID="banner">{notice}</Text>
+      {children}
+    </mockAppContext.Provider>
+  );
+}
 
 beforeEach(() => {
   mockApp.announce.mockClear();
+  mockApp.clearNotice.mockClear();
+  mockFocused = true;
   mockApp.api.walkRoute.mockReset();
 });
 
-test('without a walking route, falls back to a straight-line arrow and announces it', async () => {
+test('without a walking route, falls back to a straight-line direction, no compass needed', async () => {
   mockApp.api.walkRoute.mockRejectedValue(new Error('offline'));
   await render(<Direction />);
   await waitFor(() => expect(screen.getByText('100m')).toBeTruthy());
-  expect(screen.getByText('오른쪽 · 3시 방향')).toBeTruthy();
-  // Decorative and hidden from screen readers; the words above carry the meaning.
-  const arrow = screen.getByTestId('direction-arrow', { includeHiddenElements: true });
-  expect(StyleSheet.flatten(arrow.props.style).transform).toEqual([{ rotate: '90deg' }]);
-  expect(mockApp.announce).toHaveBeenCalledWith(
-    '매장은 오른쪽, 3시 방향으로 약 100m 떨어져 있어요.',
-  );
+  // Compass directions (north, north-east…), not the phone's compass: no arrow, no compass button.
+  expect(screen.getByText('북쪽 방향')).toBeTruthy();
+  expect(screen.queryByTestId('direction-arrow', { includeHiddenElements: true })).toBeNull();
+  expect(screen.queryByText('나침반 허용하고 화살표 보기')).toBeNull();
+  expect(mockApp.announce).toHaveBeenCalledWith('매장은 북쪽으로 약 100m 떨어져 있어요.');
 });
 
 test('walks the route turn by turn: current step, what comes next, and announcements', async () => {
@@ -185,10 +246,159 @@ test('walks the route turn by turn: current step, what comes next, and announcem
   );
   // This test device can't read Bluetooth, so it says so instead of a scanner.
   expect(screen.getByText(/키오스크 블루투스 신호를 읽을 수 없어요/)).toBeTruthy();
+  expect(screen.getByText('매장까지 자세한 길 안내')).toBeTruthy();
+  // The header's back button is enough; no second "back to directions" link.
+  expect(screen.queryByText('길 안내로 돌아가기')).toBeNull();
 
-  await fireEvent.press(screen.getByText('근처에 도착했어요'));
+  // Arrival comes from GPS alone: no "I'm nearby" button, and no closing notes
+  // for the screen reader to wade through.
+  expect(screen.queryByText('근처에 도착했어요')).toBeNull();
+  expect(screen.queryByText(/차도와 계단에 주의하고/)).toBeNull();
+  expect(screen.queryByText(/경로 제공/)).toBeNull();
+  await act(async () => mockWalkTo(venue));
   expect(screen.getByTestId('route-arrived')).toBeTruthy();
   expect(mockApp.announce).toHaveBeenLastCalledWith(
     '매장 근처에 도착했어요. 입구는 매장 안내나 직원에게 확인해 주세요.',
   );
+});
+
+test('a failed route request keeps the arrow, then retries and switches to turn by turn', async () => {
+  jest.useFakeTimers();
+  try {
+    const route = {
+      status: 'ok',
+      distanceM: 100,
+      durationS: 80,
+      source: { name: '길동무', url: 'https://gildongmu.dodoplanet.space', license: 'MIT' },
+      steps: [
+        {
+          instruction: 'Walk 100m',
+          turn: null,
+          action: null,
+          distanceM: 100,
+          path: [
+            { lat: 35.2272, lng: 126.8433 },
+            { lat: 35.2281, lng: 126.8433 },
+          ],
+        },
+      ],
+    };
+    // e.g. 429 from the shared per-minute limit, then the route.
+    mockApp.api.walkRoute.mockRejectedValueOnce(new Error('busy')).mockResolvedValue(route);
+    await render(<Direction />);
+    await waitFor(() => expect(screen.getByText('100m')).toBeTruthy());
+    expect(screen.getByText('잠시 후 걷는 경로를 다시 불러올게요.')).toBeTruthy();
+    expect(mockApp.api.walkRoute).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      jest.advanceTimersByTime(10000);
+    });
+    await waitFor(() => expect(screen.getByText('앞으로 100m 이동하세요.')).toBeTruthy());
+    expect(mockApp.api.walkRoute).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('direction-arrow', { includeHiddenElements: true })).toBeNull();
+    expect(screen.queryByText('잠시 후 걷는 경로를 다시 불러올게요.')).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('a definite answer is not retried', async () => {
+  jest.useFakeTimers();
+  try {
+    mockApp.api.walkRoute.mockResolvedValue({ status: 'no-route', steps: [], source: {} });
+    await render(<Direction />);
+    await waitFor(() => expect(screen.getByText('100m')).toBeTruthy());
+    expect(screen.queryByText('잠시 후 걷는 경로를 다시 불러올게요.')).toBeNull();
+    await act(async () => {
+      jest.advanceTimersByTime(80000);
+    });
+    expect(mockApp.api.walkRoute).toHaveBeenCalledTimes(1);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('directions keeps its banner across provider updates and cancels offline retries on blur', async () => {
+  jest.useFakeTimers();
+  try {
+    const Location = jest.requireMock('expo-location');
+    mockApp.api.walkRoute.mockRejectedValue(new Error('offline'));
+    await render(
+      <NoticeProvider>
+        <Direction />
+      </NoticeProvider>,
+    );
+    const said = '매장은 북쪽으로 약 100m 떨어져 있어요.';
+    await waitFor(() => expect(screen.getByTestId('banner')).toHaveTextContent(said));
+    expect(screen.getByText('잠시 후 걷는 경로를 다시 불러올게요.')).toBeTruthy();
+    expect(mockApp.clearNotice).not.toHaveBeenCalled();
+    const watch = await Location.watchPositionAsync.mock.results.at(-1).value;
+
+    await act(async () => mockFocus(false));
+    expect(watch.remove).toHaveBeenCalled();
+    expect(mockApp.clearNotice).toHaveBeenCalledWith(said);
+    expect(screen.getByTestId('banner')).toHaveTextContent(/^$/);
+    mockApp.announce.mockClear();
+    await act(async () => {
+      jest.advanceTimersByTime(80000);
+    });
+    expect(mockApp.api.walkRoute).toHaveBeenCalledTimes(1);
+    expect(mockApp.announce).not.toHaveBeenCalled();
+    await act(async () => mockFocus(true));
+    expect(mockApp.api.walkRoute).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('banner')).toHaveTextContent(said);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('a route settling after blur cannot overwrite the new visit', async () => {
+  let finishFirst!: (value: unknown) => void;
+  mockApp.api.walkRoute
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishFirst = resolve;
+        }),
+    )
+    .mockResolvedValue({ status: 'no-route', steps: [] });
+  await render(<Direction />);
+  await waitFor(() => expect(mockApp.api.walkRoute).toHaveBeenCalledTimes(1));
+  await act(async () => mockFocus(false));
+  await act(async () => mockFocus(true));
+  expect(mockApp.api.walkRoute).toHaveBeenCalledTimes(2);
+  await act(async () =>
+    finishFirst({
+      status: 'ok',
+      steps: [{ instruction: 'Old route', distanceM: 100, path: [south, venue] }],
+    }),
+  );
+  expect(screen.queryByText(/Old route/)).toBeNull();
+  expect(screen.getByText('북쪽 방향')).toBeTruthy();
+});
+
+test('kiosk signal guidance stays in the banner until blur and returns on focus', async () => {
+  const scanner = jest.spyOn(scan, 'useBleScan').mockReturnValue({
+    state: 'scanning',
+    beacon: { kioskId: 'GK01', token: '1234', rssi: -35, lastSeenAt: Date.now() },
+    anchors: {},
+    start: jest.fn(),
+    stop: jest.fn(),
+  });
+  try {
+    await render(
+      <NoticeProvider>
+        <KioskFinder heading={0} compassStatus="ok" allowCompass={jest.fn()} />
+      </NoticeProvider>,
+    );
+    const said = 'GK01 키오스크 바로 앞이에요.';
+    await waitFor(() => expect(screen.getByTestId('banner')).toHaveTextContent(said));
+    expect(mockApp.clearNotice).not.toHaveBeenCalled();
+    await act(async () => mockFocus(false));
+    expect(screen.getByTestId('banner')).toHaveTextContent(/^$/);
+    await act(async () => mockFocus(true));
+    expect(screen.getByTestId('banner')).toHaveTextContent(said);
+  } finally {
+    scanner.mockRestore();
+  }
 });

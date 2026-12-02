@@ -167,7 +167,9 @@ export default function Guide() {
                   <StoreAccessibility key={store.storeId} store={store} />
                   <Card>
                     <CardContent className="gap-3 pt-6">
-                      <Text variant="h3">매장에 등록된 실내 이동 안내</Text>
+                      <Text variant="h3" aria-level={2}>
+                        매장에 등록된 실내 이동 안내
+                      </Text>
                       <Text>{knownText(store.indoorDirections)}</Text>
                       <Button variant="outline" onPress={() => app.readAloud(description)}>
                         <Icon as={Volume2} size={19} className="text-primary" accessible={false} />
@@ -177,15 +179,11 @@ export default function Guide() {
                   </Card>
                 </View>
               )}
-              {app.connection?.kioskId && app.connection.storeId === store.storeId ? (
-                <NavLink href={{ pathname: '/menu', params: { storeId: store.storeId } }}>
-                  메뉴 보기
-                </NavLink>
-              ) : !store.orderingPaused && store.hasOrderTerminal !== false ? (
-                <NavLink href={{ pathname: '/connect', params: { storeId: store.storeId } }}>
-                  키오스크에 연결해 주문하기
-                </NavLink>
-              ) : null}
+              <NavLink href={{ pathname: '/menu', params: { storeId: store.storeId } }}>
+                {store.hasOrderTerminal === false || store.orderingPaused
+                  ? '메뉴 보기'
+                  : '먼저 주문하기'}
+              </NavLink>
               <NavLink
                 href={{
                   pathname: '/help',
@@ -207,7 +205,9 @@ export default function Guide() {
       ) : !loading && !error ? (
         <Card className="rounded-3xl">
           <CardContent className="gap-3 pt-6">
-            <Text variant="h3">매장을 먼저 선택해 주세요</Text>
+            <Text variant="h3" aria-level={2}>
+              매장을 먼저 선택해 주세요
+            </Text>
             <Text>매장을 선택하면 실내 이동 정보를 확인할 수 있어요.</Text>
             <NavLink href="/">매장 찾기</NavLink>
           </CardContent>

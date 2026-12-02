@@ -23,6 +23,54 @@ Newest first, four lines, no stories:
 
 ---
 
+### 2026-11-29 · Reverting kiosk pairing on top of later work
+
+- **Hit:** reverting "require kiosk pairing before browsing menus" conflicted with later changes (cart messages, dining option, option sheet redesign).
+- **Fix:** kept the newer UI wherever only layout changed; restored the code-free store session logic; `updateCart(next, storeId, successMessage?, replaceSessionId?)` keeps both features, so callers that replace another store's cart pass `undefined` for the message.
+- **Rule:** after a revert, check every caller of a function whose signature both sides changed.
+
+### 2026-11-29 · Python rejects the dev certificate; the site is fine
+
+- **Hit:** a Python probe of `dev.galjido.shop` failed with `CERTIFICATE_VERIFY_FAILED ... certificate has expired`.
+- **Why:** this machine's `certifi` bundle is old; the server's Let's Encrypt chain is valid until 2027 (`openssl s_client -showcerts`).
+- **Fix:** probed the API with curl instead.
+- **Rule:** check the chain with `openssl s_client` before reporting an expired certificate.
+- 
+### 2026-11-29 · Write invisible characters by name
+
+- **Hit:** a `' '` escape ended up in the source as a real no-break space, and a sed fix turned it into `'00a0'`. Tests still passed, because the test strings were mangled the same way.
+- **Why:** the edit tool and Python heredocs write the character itself; sed treats `\u` in a replacement as "uppercase the next letter".
+- **Fix:** `const noBreakSpace = String.fromCharCode(0xa0)`, used in the code and the test.
+- **Rule:** name invisible characters with `String.fromCharCode` and check with `grep -c $'\xc2\xa0'`.
+
+### 2026-11-29 · Jest reports a system font scale of 2
+
+- **Hit:** a large-text change to the search field failed 12 discovery tests with `Unable to find an element with placeholder: 매장 또는 메뉴 검색`.
+- **Why:** the React Native Jest preset mocks `useWindowDimensions().fontScale` as 2, so every `fontScale > 1` branch runs in tests.
+- **Fix:** base copy changes on the app's own `TextScaleContext`; keep `fontScale` for layout (wrapping) only.
+- **Rule:** when adding a `fontScale` branch, assume tests take it; check which UI text the existing tests look up.
+
+### 2026-11-29 · Find tab lists and radio groups by label in tests
+
+- **Hit:** `getByRole('tablist', { name: '매장 보기 방식' })` found nothing although the View had that role and label.
+- **Why:** Testing Library matches roles only on accessible elements, and the container View is not `accessible`.
+- **Fix:** `getByLabelText(...)` and check `props.accessibilityRole`; query the tabs themselves with `getByRole('tab')`.
+- **Rule:** query containers by label, controls by role.
+
+### 2026-11-29 · Prettier on an already unformatted file
+
+- **Hit:** `prettier --write` on `explore-screen.tsx` also rewrote an untouched block, adding unrelated lines to the diff.
+- **Why:** that file already failed `format:check` on `develop`.
+- **Fix:** reverted the unrelated hunk by hand.
+- **Rule:** run `prettier --check` on the base version first; if it already fails, format only the lines you changed.
+
+### 2026-11-29 · Exercise cart focus during a pending quote
+
+- **Hit:** A quantity button lost browser focus while the cart requested a new price.
+- **Why:** Disabling the native HTML button blurs it, even when React keeps the same node.
+- **Fix:** Keep the button focusable with `aria-disabled` and guard activation while unavailable.
+- **Rule:** Hold the cart response in the browser test and check focus during the request, after it settles, and at the quantity limit.
+
 ### 2026-11-26 · Open checkout with the label for the current mode
 
 - **Hit:** The browser check could not find “주문 확인하기” in the demo cart.
@@ -467,3 +515,7 @@ A `@jest-environment jsdom` docblock fails before any test runs: the React Nativ
 ### 2026-11-24 · Walk to the venue inside the app
 
 Directions no longer open Kakao Maps or Google Maps. `/direction` asks our backend for a walking route (`GET /route/walk`, which proxies 길동무/Gildongmu because its API sends no CORS headers) and shows the current step and the steps after it. Leaving the line for two fixes in a row asks for a new route, at most every 20 s. Without a route it falls back to the straight-line arrow. Once the kiosk's Bluetooth signal is heard, the kiosk finder moves to the top and speaks instead of the route.
+
+### 2026-12-02 · Exercise guidance with a changing provider and a mounted, blurred screen
+
+A fixed app mock hid the banner clearing immediately after an announcement. The directions and kiosk tests now render the banner through a stateful provider and check it before and after changing focus. The offline test advances beyond the retry delays while the screen stays mounted.
