@@ -1,4 +1,4 @@
-﻿# Backend integration
+# Backend integration
 
 Use a backend with migration `0004` and code-free store ordering.
 For an existing unversioned database, follow its `docs/migrations.md` adoption steps.
@@ -12,13 +12,12 @@ For an existing unversioned database, follow its `docs/migrations.md` adoption s
 - Staff refreshes use `/kiosk/state`, including current stock. Events received
   during a refresh trigger another refresh. Phone refreshes also reload stock.
 - Adding the first cart item opens a store-scoped session. The store must have a
-  configured staff kiosk to receive orders. That kiosk's paired session slot
-  remains available. QR and kiosk codes offer a separate pairing path. Live BLE
-  navigation is outside the current release.
+  configured staff kiosk to receive orders. Old pairing links and QR codes
+  redirect to the store's menu.
 - Phone order history is scoped to the device. Staff receives and acknowledges
   post-order help through the store's staff queue.
 
-Still requires real-world acceptance: VoiceOver/TalkBack, microphone/location
-permissions, cafe data verification, and Bluetooth hardware. Payment choices
+Real devices still need checking: VoiceOver/TalkBack, microphone and location
+permissions, cafe data, and the Bluetooth boards. Payment choices
 record where the customer will pay in person. Online payment and push
 notifications are separate integrations.

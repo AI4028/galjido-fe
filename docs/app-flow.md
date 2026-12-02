@@ -2,78 +2,68 @@
 
 ## Customer
 
-1. **Discover first.** Search by name/address or optionally use location. Filter
-   for confirmed access features and switch between list and map without losing
-   the search. A map pin previews the store before opening its details.
-   Accessibility preferences are available through settings and onboarding.
-2. **Find a store.** With location allowed, the map shows nearby stores and arrival
-   announcements. Without it, the full accessible list still works. Unknown access info reads 확인 필요.
-3. **Choose.** Order Now opens the selected store's menu. Adding the first item
-   creates a store-scoped cart with prices from the server. QR or kiosk code
-   pairing remains available as another entry point.
-4. **Order.** Pick options and quantity, edit the cart, and review the current
-   quote. Payment happens at the counter or kiosk. Directions are available
-   before and after ordering.
-5. **Track.** Follow the live status and cancel before staff accepts.
+1. **Set up.** First launch asks for language, contrast, text size and map
+   style: a text map (an accessible list) or a picture map. Everything can be
+   changed later in Settings.
+2. **Discover.** Search by name, address or station, or allow location for
+   nearby stores. Without location, search still works. A map pin opens a
+   preview; unknown access details read 확인 필요.
+3. **Inspect.** Store details lead with address, access information and hours.
+   Nearby public records (audible signals, tactile paving, station guides) are
+   one tap away.
+4. **Get there.** Walking directions run inside the app. In the store, the
+   kiosk finder points an arrow to the kiosk from its Bluetooth signal.
+5. **Order.** Adding the first item opens a cart for that store. Prices come
+   from the server; review confirms the latest quote before submitting.
+   Payment happens at the counter or kiosk.
+6. **Track.** Follow the live status, cancel before staff accept, or ask staff
+   for help. Pickup vibration and announcements follow the order while the
+   app is open.
 
-The [Block 1 release reference](design-direction.md#block-1-release-reference)
-covers checkout, guidance, staff help, language and their acceptance checks.
+## Staff
 
-## Kiosk
+`/kiosk` shows live carts, orders and help requests, moves orders forward and
+marks items sold out. `/kiosk-boards` stores where the Bluetooth boards stand so
+customers' phones can point to the kiosk. Open it on a second window or device.
 
-Shows the live cart and help requests, moves orders forward and marks items sold out.
-Open it on `/kiosk` in a second window or device.
+## Navigation
 
-## Voice commands
+Four tabs: 홈, 주문내역, 북마크, 이용설정. Errors appear as dismissible notices
+with a separate retry action.
 
-Menu names with quantities (아메리카노 아이스 두 잔), options, 담기, 장바구니, 직원 호출,
-메뉴 읽어줘, 다시 듣기, 연결 종료.
+## Routes
 
-Ordering always opens a review dialog first. When speech is unavailable or denied,
-touch and the OS screen reader still work. High contrast, larger text and spoken
-guidance are in settings.
+| Route                      | Screen                                       |
+| -------------------------- | -------------------------------------------- |
+| `_layout.tsx`              | providers, fonts, theme, stack, portal host  |
+| `index.tsx`                | redirects to the chosen explore view         |
+| `onboarding.tsx`           | language, contrast, text size and map style  |
+| `explore/list.tsx`         | accessible store list                        |
+| `explore/map.tsx`          | store map                                    |
+| `store.tsx`                | store details                                |
+| `accessibility.tsx`        | nearby public accessibility records          |
+| `guide.tsx`                | ways to reach the store and its access notes |
+| `direction.tsx`            | in-app walking directions                    |
+| `find-kiosk.tsx`           | Bluetooth arrow to the kiosk                 |
+| `menu/index.tsx`           | categories, menu, availability               |
+| `menu/[itemId].tsx`        | options and quantity                         |
+| `cart.tsx`                 | server-priced cart                           |
+| `review.tsx`               | final review, submission and recovery        |
+| `orders/index.tsx`         | current cart and recent orders               |
+| `orders/[orderId].tsx`     | order tracking and cancellation              |
+| `help.tsx`                 | staff help                                   |
+| `leave.tsx`                | switch stores, keep or discard the cart      |
+| `saved.tsx`                | saved stores and menus                       |
+| `settings.tsx`             | usage settings and API address               |
+| `settings/permissions.tsx` | device permission status                     |
+| `kiosk.tsx`                | staff console                                |
+| `kiosk-boards.tsx`         | Bluetooth board setup                        |
+| `connect.tsx`              | redirects old pairing links and QR codes     |
 
-## Screens
+## Permissions
 
-The four primary destinations are Home, Orders, Favorites and Settings. On the
-map, the search button expands into a focused field; map/list controls stay
-compact. Place previews offer Directions, Save and store-specific menu access.
-Saved items persist per API origin. Orders shows the current cart and the
-device's recent server-confirmed orders. Ordering-service errors appear
-as dismissible notices with a separate retry action, without a bottom error bar.
-
-| Route                  | Screen                               |
-| ---------------------- | ------------------------------------ |
-| `_layout.tsx`          | providers, theme, stack, portal host |
-| `index.tsx`            | nearby-store map and accessible list |
-| `accessibility.tsx`    | nearby public accessibility records  |
-| `saved.tsx`            | saved places and place actions       |
-| `orders/index.tsx`     | current cart and latest order        |
-| `onboarding.tsx`       | accessibility profile                |
-| `store.tsx`            | store details                        |
-| `connect.tsx`          | pairing code, QR, demo proximity     |
-| `guide.tsx`            | indoor and accessibility guidance    |
-| `menu/index.tsx`       | categories, menu, availability       |
-| `menu/[itemId].tsx`    | options and quantity                 |
-| `cart.tsx`             | server-priced cart and confirmation  |
-| `orders/[orderId].tsx` | order tracking and cancellation      |
-| `kiosk.tsx`            | staff console                        |
-| `settings.tsx`         | accessibility and API address        |
-
-## Usage Settings and device permissions
-
-First-time setup offers language, contrast, text size and map view. Location at
-startup is opt-in. Customers can browse and search after denying location.
-Voice commands and automatic spoken guidance are independent accessibility
-preferences. Customers can also request an individual reading.
-
-The app announces changes to the tracked order while it is open. Pickup
-vibration has its own setting and fires when that order changes to ready.
-Reading an already-ready order at startup is silent. The permissions page checks
-available status without requesting access. Voice input and nearby search request
-their respective permissions when used.
-
-Venue registration and accessibility news are optional links to public HTTPS
-forms. Set the GitHub Actions variables `STORE_REGISTRATION_URL` and
-`ACCESSIBILITY_NEWS_URL` when those forms exist. For a local build, prefix each
-name with `EXPO_PUBLIC_`. The form handles signup and consent.
+Location, microphone and Bluetooth are requested only when the feature is used.
+The permissions page shows their status without asking. Venue registration and
+accessibility news are optional links set by `EXPO_PUBLIC_STORE_REGISTRATION_URL`
+and `EXPO_PUBLIC_ACCESSIBILITY_NEWS_URL` (GitHub Actions variables without the
+`EXPO_PUBLIC_` prefix).
