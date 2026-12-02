@@ -1011,7 +1011,7 @@
   "이 장소는 위치 정보가 없어 길을 안내할 수 없어요. 매장 직원에게 문의해 주세요.": "This place has no location, so we can't guide you there. Please ask the staff.",
   "키오스크 화면을 확인해 주세요.": "Check the kiosk screen.",
   "화살표: 보드 3개와 걷는 방향으로 찾았어요 (나침반 없음)": "Arrow: from 3 boards and the way you're walking (no compass)",
-  "나침반이 없어요. 몇 걸음 걸으면 걷는 방향으로 화살표가 나타나요. 지도에도 방향이 보여요.": "No compass. Walk a few steps and the arrow appears, based on the way you're walking. The map shows the direction too.",
+  "나침반이 없어요. 몇 걸음 걸으면 걷는 방향으로 화살표가 나타나요.": "No compass. Walk a few steps and the arrow appears, based on the way you're walking.",
   "보드 B, C 신호가 필요해요. 두 보드가 켜져 있는지 확인해 주세요.": "Boards B and C are needed. Check that both are switched on.",
   "보드 3개로 위치를 찾는 중이에요.": "Finding your position with the three boards.",
   "이 키오스크는 아직 보드 설정이 없어요. 매장 직원에게 문의해 주세요.": "This kiosk's boards aren't set up yet. Please ask the staff.",

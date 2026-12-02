@@ -2,7 +2,6 @@ import { ArrowUp, Bluetooth, Compass, Volume2 } from 'lucide-react-native';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { BoardMap } from '@/components/board-setup';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -53,7 +52,7 @@ type Props = {
  * ("LK…") and position boards B and C ("LA…B/C"). Staff set the boards up once
  * (`/kiosk-boards`); the layout comes from the server by the kiosk id heard.
  * The phone's position from all three signals gives the arrow, which turns
- * with the compass (or the walking direction without one), and the room map.
+ * with the compass (or the walking direction without one).
  * Web: Android Chrome with the experimental Web Platform features flag.
  */
 export function KioskFinder({ heading, compassStatus, allowCompass, onBeacon }: Props) {
@@ -189,7 +188,7 @@ export function KioskFinder({ heading, compassStatus, allowCompass, onBeacon }: 
               : !here
                 ? '보드 3개로 위치를 찾는 중이에요.'
                 : facing == null
-                  ? '나침반이 없어요. 몇 걸음 걸으면 걷는 방향으로 화살표가 나타나요. 지도에도 방향이 보여요.'
+                  ? '나침반이 없어요. 몇 걸음 걸으면 걷는 방향으로 화살표가 나타나요.'
                   : heading == null
                     ? '화살표: 보드 3개와 걷는 방향으로 찾았어요 (나침반 없음)'
                     : '';
@@ -306,7 +305,6 @@ export function KioskFinder({ heading, compassStatus, allowCompass, onBeacon }: 
                   {status}
                 </Text>
               )}
-              {here && setup && <BoardMap setup={setup} position={here} />}
             </>
           )}
         </View>
