@@ -39,17 +39,42 @@ export function bleScanSupported() {
   return typeof bluetooth()?.requestLEScan === 'function';
 }
 
+export type KioskBoards = {
+  beacon: BeaconReading | null;
+  anchors: Partial<Record<AnchorLetter, AnchorReading>>;
+};
+
+/** The kiosk whose own board is loudest right now (ignoring stale ones). */
+export function loudestKiosk(
+  kiosks: Record<string, KioskBoards>,
+  now = Date.now(),
+  freshMs = 5000,
+) {
+  let best: string | null = null;
+  let level = -Infinity;
+  for (const [id, boards] of Object.entries(kiosks)) {
+    const b = boards.beacon;
+    if (b && now - b.lastSeenAt < freshMs && b.rssi > level) {
+      best = id;
+      level = b.rssi;
+    }
+  }
+  return best;
+}
+
 /**
- * Listens for the kiosk beacon (LK…) and the two position boards (LA…B/C);
- * `onReading` gets every raw kiosk RSSI (for the turn and the walk).
+ * Listens for every kiosk board (LK…) and position board (LA…B/C) nearby,
+ * grouped by kiosk id: two cafes in one building each have their own three.
+ * `beacon` and `anchors` are the boards of `focusKioskId`, or of the kiosk
+ * heard loudest when none is given. `onReading` gets every raw kiosk-board RSSI.
  */
-export function useBleScan(onReading?: (rssi: number) => void) {
+export function useBleScan(
+  onReading?: (rssi: number, kioskId: string) => void,
+  focusKioskId?: string | null,
+) {
   const [state, setState] = useState<ScanState>(bleScanSupported() ? 'idle' : 'unsupported');
-  const [beacon, setBeacon] = useState<BeaconReading | null>(null);
-  const [anchors, setAnchors] = useState<Partial<Record<AnchorLetter, AnchorReading>>>({});
-  const samples = useRef<number[]>([]);
-  const anchorSamples = useRef<Partial<Record<AnchorLetter, number[]>>>({});
-  const kioskId = useRef<string | null>(null);
+  const [kiosks, setKiosks] = useState<Record<string, KioskBoards>>({});
+  const samples = useRef<Record<string, number[]>>({});
   const scan = useRef<LEScan | null>(null);
   const listener = useRef<((event: Event) => void) | null>(null);
   const readingCallback = useRef(onReading);
@@ -80,26 +105,35 @@ export function useBleScan(onReading?: (rssi: number) => void) {
       const ad = event as Advertisement;
       const name = ad.name ?? ad.device?.name;
       if (typeof ad.rssi !== 'number') return;
+      const rssi = ad.rssi;
       const anchor = parseAnchorName(name);
       if (anchor) {
-        // Ignore position boards that belong to another kiosk.
-        if (kioskId.current && anchor.kioskId !== kioskId.current) return;
-        const list = [...(anchorSamples.current[anchor.letter] ?? []).slice(-19), ad.rssi];
-        anchorSamples.current[anchor.letter] = list;
-        const reading = { rssi: smoothRssi(list, 15) ?? ad.rssi, lastSeenAt: Date.now() };
-        setAnchors((current) => ({ ...current, [anchor.letter]: reading }));
+        const key = `${anchor.kioskId}/${anchor.letter}`;
+        const list = [...(samples.current[key] ?? []).slice(-19), rssi];
+        samples.current[key] = list;
+        const reading = { rssi: smoothRssi(list, 15) ?? rssi, lastSeenAt: Date.now() };
+        setKiosks((current) => {
+          const boards = current[anchor.kioskId] ?? { beacon: null, anchors: {} };
+          return {
+            ...current,
+            [anchor.kioskId]: {
+              ...boards,
+              anchors: { ...boards.anchors, [anchor.letter]: reading },
+            },
+          };
+        });
         return;
       }
       const parsed = parseBeaconName(name);
       if (!parsed) return;
-      kioskId.current = parsed.kioskId;
-      samples.current = [...samples.current.slice(-19), ad.rssi];
-      readingCallback.current?.(ad.rssi);
-      setBeacon({
-        ...parsed,
-        rssi: smoothRssi(samples.current) ?? ad.rssi,
-        lastSeenAt: Date.now(),
-      });
+      const list = [...(samples.current[parsed.kioskId] ?? []).slice(-19), rssi];
+      samples.current[parsed.kioskId] = list;
+      readingCallback.current?.(rssi, parsed.kioskId);
+      const reading = { ...parsed, rssi: smoothRssi(list) ?? rssi, lastSeenAt: Date.now() };
+      setKiosks((current) => ({
+        ...current,
+        [parsed.kioskId]: { anchors: current[parsed.kioskId]?.anchors ?? {}, beacon: reading },
+      }));
     };
     try {
       scan.current = await bt.requestLEScan({
@@ -117,5 +151,14 @@ export function useBleScan(onReading?: (rssi: number) => void) {
 
   useEffect(() => stop, [stop]);
 
-  return { state, beacon, anchors, start, stop };
+  const focus = focusKioskId ?? loudestKiosk(kiosks);
+  const boards = focus ? kiosks[focus] : undefined;
+  return {
+    state,
+    kiosks,
+    beacon: boards?.beacon ?? null,
+    anchors: boards?.anchors ?? {},
+    start,
+    stop,
+  };
 }

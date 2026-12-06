@@ -26,6 +26,8 @@ const compassWords: Record<string, string> = {
 };
 const distanceStepEn = (step: string) =>
   messages[step] ?? step.replace(/^약 (\d+)m$/, 'About $1 m');
+const floorEn = (basement: string | undefined, floor: string) =>
+  basement ? `basement ${floor}` : `floor ${floor}`;
 const itemCount = (count: string) => `${count} ${count === '1' ? 'item' : 'items'}`;
 const patterns: [RegExp, (...parts: string[]) => string][] = [
   [/^장바구니 (\d+)개 · ([\d,]+)원$/, (count, total) => `Cart · ${itemCount(count)} · ₩${total}`],
@@ -35,6 +37,17 @@ const patterns: [RegExp, (...parts: string[]) => string][] = [
   [/^주문 (\d)단계 중 (\d)단계$/, (total, step) => `Order step ${step} of ${total}`],
   [/^(\d+) · (메뉴 선택|장바구니|최종 확인)$/, (step, label) => `${step} · ${messages[label]}`],
   [/^(-?\d+)층\.?$/, (floor) => `Floor ${floor}`],
+  [/^지하 (\d+)층$/, (floor) => `Basement ${floor}`],
+  [/^지금 (지하 )?(\d+)층에 있어요$/, (b, floor) => `You're on ${floorEn(b, floor)}`],
+  [
+    /^(지하 )?(\d+)층으로 (올라가|내려가)세요$/,
+    (b, floor, way) => `Go ${way === '올라가' ? 'up' : 'down'} to ${floorEn(b, floor)}`,
+  ],
+  [
+    /^지금 (지하 )?(\d+)층이에요\. 찾는 매장은 (지하 )?(\d+)층에 있어요\. (?:지하 )?\d+층으로 (올라가|내려가) 주세요\.$/,
+    (b, here, tb, there, way) =>
+      `You're on ${floorEn(b, here)}. The cafe is on ${floorEn(tb, there)}. Go ${way === '올라가' ? 'up' : 'down'} to ${floorEn(tb, there)}.`,
+  ],
   [/^([\d,]+)원$/, (amount) => `₩${amount}`],
   [/^(\d+)개$/, itemCount],
   [/^장바구니 (\d+)개$/, (count) => `Cart · ${itemCount(count)}`],
