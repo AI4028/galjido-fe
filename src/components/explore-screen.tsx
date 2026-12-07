@@ -296,7 +296,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
   const notice =
     !noticeDismissed && (!!locationMessage || (failed && !placeError)) ? (
       <View className="gap-2 rounded-2xl border border-border bg-card p-2">
-        <View className="flex-row items-start gap-2">
+        <View className="flex-row items-center gap-2">
           <Text
             variant="small"
             className="min-w-0 flex-1 px-2 font-normal"
