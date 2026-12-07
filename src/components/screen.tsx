@@ -1,5 +1,5 @@
 import { AppNavigation } from './app-navigation';
-import { useState, useCallback, useContext, useRef, type ReactNode } from 'react';
+import { useState, useCallback, useContext, useEffect, useRef, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -101,6 +101,16 @@ export function Screen({
   );
   const heading = useRef(null);
   useScreenFocus(heading);
+  // Quick requests (a quantity tap) finish before the wait row could only flash.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!app.busy) {
+      setSlow(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlow(true), 600);
+    return () => clearTimeout(timer);
+  }, [app.busy]);
   // At large text a fixed footer plus the tab bar can cover a third of a phone
   // screen; let the footer scroll with the page instead.
   const { height, fontScale } = useWindowDimensions();
@@ -158,7 +168,7 @@ export function Screen({
                   </Text>
                   {subtitle && <Text variant="muted">{subtitle}</Text>}
                 </View>
-                {app.busy && (
+                {app.busy && slow && (
                   <View className="flex-row items-center gap-3">
                     <ActivityIndicator accessibilityLabel={t('요청 처리 중')} />
                     <Text variant="muted">잠시만 기다려 주세요.</Text>
@@ -174,6 +184,9 @@ export function Screen({
                     <View className="rounded-2xl border border-primary bg-secondary p-4">
                       <Text>{app.notice}</Text>
                     </View>
+                  )}
+                  {Platform.OS === 'web' && !!app.spokenNotice && (
+                    <Text className="sr-only">{app.spokenNotice}</Text>
                   )}
                 </View>
                 {children}
