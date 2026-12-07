@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { errorMessage } from '@/lib/api';
+import { errorMessage, type KioskInfo } from '@/lib/api';
+import { floorLabel } from '@/lib/ble-floor';
 import { spotsFromDistances, type BoardLayout } from '@/lib/ble-position';
 import { secrets } from '@/lib/storage';
 import { useBleScan } from '@/lib/use-ble-scan';
@@ -32,6 +33,7 @@ export default function KioskBoards() {
   const [key, setKey] = useState<string | null | undefined>(undefined);
   const [layout, setLayout] = useState<BoardLayout>(STARTING_LAYOUT);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const [heardInfo, setHeardInfo] = useState<KioskInfo | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [now, setNow] = useState(Date.now());
@@ -55,7 +57,10 @@ export default function KioskBoards() {
     setLoadedFor(kioskId);
     void app.api
       .kioskInfo(kioskId)
-      .then((info) => info.boards && setLayout(info.boards))
+      .then((info) => {
+        setHeardInfo(info);
+        if (info.boards) setLayout(info.boards);
+      })
       .catch(() => {});
   }, [kioskId, loadedFor, app.api]);
 
@@ -119,6 +124,20 @@ export default function KioskBoards() {
             <Text accessibilityRole="alert">
               블루투스 검색을 시작하지 못했어요. 블루투스, 위치, Chrome의 근처 기기 권한을 확인해
               주세요.
+            </Text>
+          )}
+          {state === 'scanning' && kioskId && (
+            // Two cafes can share a building: show whose boards these are.
+            <Text testID="heard-kiosk" translate={false} className="font-bold">
+              {[
+                kioskId,
+                heardInfo?.kioskId === kioskId ? heardInfo.storeName : null,
+                heardInfo?.kioskId === kioskId && heardInfo.floor != null
+                  ? floorLabel(heardInfo.floor)
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </Text>
           )}
           {state === 'scanning' && (

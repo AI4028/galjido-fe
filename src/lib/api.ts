@@ -27,6 +27,17 @@ export class ApiError extends Error {
   }
 }
 
+export type KioskInfo = {
+  kioskId: string;
+  storeId: string;
+  name: string | null;
+  storeName?: string | null;
+  storeNameEn?: string | null;
+  /** The store's floor (1 = 1층, −1 = 지하 1층), when known. */
+  floor?: number | null;
+  boards?: BoardLayout | null;
+};
+
 export class CartChangedError extends Error {
   constructor(
     public before: Cart,
@@ -205,10 +216,8 @@ export class Api {
   kioskSession = (key: string) =>
     this.request<Session | null>('/kiosk/session', 'GET', undefined, key);
   kioskOrders = (key: string) => this.request<Order[]>('/kiosk/orders', 'GET', undefined, key);
-  kioskInfo = (id: string) =>
-    this.request<{ kioskId: string; storeId: string; name: string; boards?: BoardLayout | null }>(
-      `/kiosks/${encodeURIComponent(id)}`,
-    );
+  /** A kiosk's store, floor and Bluetooth board layout. */
+  kioskInfo = (id: string) => this.request<KioskInfo>(`/kiosks/${encodeURIComponent(id)}`);
   /** Staff: save where the kiosk's three Bluetooth boards stand. */
   saveBoards = (layout: BoardLayout, key: string) =>
     this.request<BoardLayout>('/kiosk/boards', 'PUT', layout, key);
