@@ -75,7 +75,7 @@ export const palettes = {
     secondary: hsl(brandColors.beige),
     'secondary-foreground': hsl(brandColors.walnut),
     muted: hsl('#F3EEE8'),
-    'muted-foreground': hsl('#6F655D'),
+    'muted-foreground': hsl('#574F48'),
     accent: hsl(brandColors.beige),
     'accent-foreground': hsl(brandColors.walnut),
     destructive: hsl('#A32D24'),
