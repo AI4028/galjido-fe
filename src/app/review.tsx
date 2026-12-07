@@ -123,7 +123,7 @@ export default function Review() {
       {!recovering && app.items.length > 0 && app.connection ? (
         <>
           <Card className="shadow-none">
-            <CardContent className="gap-4 pt-6">
+            <CardContent className="gap-4">
               <View className="flex-row items-start gap-3">
                 <View className="h-12 w-12 items-center justify-center rounded-2xl bg-secondary">
                   <Icon as={MapPin} size={20} className="text-primary" accessible={false} />
@@ -144,7 +144,7 @@ export default function Review() {
           </Card>
 
           <Card className="shadow-none">
-            <CardContent className="gap-4 pt-6">
+            <CardContent className="gap-4">
               <Text variant="h2">주문 메뉴</Text>
               {priceChange && (
                 <View
@@ -167,7 +167,7 @@ export default function Review() {
           </Card>
 
           <Card className="shadow-none">
-            <CardContent className="gap-3 pt-6">
+            <CardContent className="gap-3">
               <Text variant="h2">이용 방법</Text>
               <Text variant="muted">매장에서 먹기 또는 포장하기를 선택해 주세요.</Text>
               <View
@@ -250,7 +250,7 @@ export default function Review() {
       ) : (
         !locked && (
           <Card className="shadow-none">
-            <CardContent className="gap-3 pt-6">
+            <CardContent className="gap-3">
               <Text variant="h3" aria-level={2}>
                 제출할 장바구니가 없어요
               </Text>

@@ -127,11 +127,15 @@ export function CartScreen({
       await app.updateCart(
         replaceCartItem(app.items, index, original, { ...original, qty: value }),
         storeId,
+        // The new quantity and total are on screen; only screen readers need this.
         (cart) => {
           const line = cart.lines[index];
-          if (!line) return `장바구니가 변경되었습니다. 합계 ${money(cart.total)}`;
+          if (!line)
+            return { spokenMessage: `장바구니가 변경되었습니다. 합계 ${money(cart.total)}` };
           const name = language === 'en' ? line.nameEn || line.name : line.name;
-          return `${name}, ${t(`${line.qty}개`)}. ${t('합계')} ${t(money(cart.total))}`;
+          return {
+            spokenMessage: `${name}, ${t(`${line.qty}개`)}. ${t('합계')} ${t(money(cart.total))}`,
+          };
         },
       );
     } catch (reason) {

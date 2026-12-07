@@ -5,6 +5,11 @@ export function venueAddress(store: Store | null | undefined, language: Language
   return (language === 'en' && store?.addressEn?.trim()) || store?.address || '';
 }
 
+/** A registered store that takes phone orders now: it has a staff kiosk and isn't paused. */
+export function canOrder(store: Store) {
+  return !store.directoryOnly && !store.orderingPaused && store.hasOrderTerminal !== false;
+}
+
 export function venueDistance(store: Store, language: Language, t: (message: string) => string) {
   const walk = store.walkingRoute;
   const distance = walk?.distanceM ?? store.distanceM;

@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import { Bookmark, Navigation, ShoppingBag } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { useApp } from '@/providers/app-provider';
+import { canOrder } from '@/lib/catalog';
 import type { Store } from '@/lib/types';
 import { Button } from './ui/button';
 import { Icon } from './ui/icon';
@@ -42,7 +43,7 @@ export function PlaceActions({ store }: { store: Store }) {
         lng: String(store.location?.lng ?? ''),
       }
     : params;
-  const preview = store.orderingPaused || store.hasOrderTerminal === false;
+  const preview = !canOrder(store);
   return (
     <View className="flex-row flex-wrap gap-2">
       <Button

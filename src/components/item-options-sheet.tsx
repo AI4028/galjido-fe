@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dial
 import { Icon } from './ui/icon';
 import { Text } from './ui/text';
 import { errorMessage } from '@/lib/api';
-import { estimate, money, replaceCartItem, validateItem } from '@/lib/cart';
+import { addCartItem, estimate, money, replaceCartItem, validateItem } from '@/lib/cart';
 import { translate, useTranslation } from '@/lib/i18n';
 import type { CartItem, MenuItem, Options, Store } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -150,7 +150,7 @@ export function ItemOptionsSheet({
         ? replaceCartItem(app.items, edit.index, edit.original, line)
         : otherSession
           ? [line]
-          : [...app.items, line];
+          : addCartItem(app.items, line);
       // Another store's cart is replaced (its session ends once the new cart is saved).
       if (otherSession)
         await app.updateCart(next, store.storeId, undefined, otherSession.sessionId);

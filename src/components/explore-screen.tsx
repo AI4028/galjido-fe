@@ -17,6 +17,7 @@ import { SegmentedControl, tabPanelProps } from '@/components/ui/segmented-contr
 import { VoiceSearch } from '@/components/voice-search';
 import { SubmissionRecovery } from '@/components/feedback';
 import { useApp } from '@/providers/app-provider';
+import { canOrder } from '@/lib/catalog';
 import { filterStores } from '@/lib/discovery';
 import { distanceM, type Position } from '@/lib/location';
 import { placeSearchUrl } from '@/lib/navigation';
@@ -168,6 +169,8 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
       seen.add(store.storeId);
       return true;
     });
+    // Stores that take orders come first, then the nearest.
+    const orderableFirst = (a: Store, b: Store) => Number(canOrder(b)) - Number(canOrder(a));
     return position
       ? filtered
           .map((store) => ({
@@ -175,13 +178,15 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
             distanceM: store.location ? Math.round(distanceM(position, store.location)) : undefined,
           }))
           .sort((a, b) => {
+            const orderable = orderableFirst(a, b);
+            if (orderable) return orderable;
             if (a.walkingRoute && b.walkingRoute)
               return a.walkingRoute.distanceM - b.walkingRoute.distanceM;
             if (a.walkingRoute) return -1;
             if (b.walkingRoute) return 1;
             return (a.distanceM ?? Infinity) - (b.distanceM ?? Infinity);
           })
-      : filtered;
+      : filtered.sort(orderableFirst);
   }, [registered, places, position, submitted]);
   const selected = stores.find((store) => store.storeId === selectedId);
   const mapStores = stores;
@@ -291,7 +296,7 @@ export function ExploreScreen({ initialView }: { initialView: Presentation }) {
   const notice =
     !noticeDismissed && (!!locationMessage || (failed && !placeError)) ? (
       <View className="gap-2 rounded-2xl border border-border bg-card p-2">
-        <View className="flex-row items-start gap-2">
+        <View className="flex-row items-center gap-2">
           <Text
             variant="small"
             className="min-w-0 flex-1 px-2 font-normal"
