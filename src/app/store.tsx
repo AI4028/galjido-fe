@@ -113,7 +113,7 @@ export default function StoreDetails() {
               className="min-w-0 rounded-3xl"
               style={width >= 760 ? { width: '48%' } : { width: '100%' }}
             >
-              <CardContent className="gap-4 pt-6">
+              <CardContent className="gap-4">
                 <View className="h-11 w-11 items-center justify-center rounded-2xl bg-secondary">
                   <Icon as={Navigation} size={22} className="text-primary" />
                 </View>
@@ -136,7 +136,7 @@ export default function StoreDetails() {
             </Card>
           </View>
           <Card className="rounded-3xl">
-            <CardContent className="gap-4 pt-6">
+            <CardContent className="gap-4">
               <View className="flex-row items-center gap-3">
                 <Icon as={ShoppingBag} size={23} className="text-primary" />
                 <Text variant="h3" aria-level={2}>
