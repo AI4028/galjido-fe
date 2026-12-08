@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { BEACON_PREFIX, parseBeaconName, smoothRssi } from './ble-direction';
 import { ANCHOR_PREFIX, parseAnchorName, type AnchorLetter } from './ble-position';
+import { nativeBleAvailable, startNativeScan, type NativeScan } from './native-ble';
 
 // Web Bluetooth Scanning API (Chrome on Android, behind
 // chrome://flags/#enable-experimental-web-platform-features). Test-only path:
@@ -35,8 +36,11 @@ function bluetooth(): ScanningBluetooth | undefined {
     ?.bluetooth;
 }
 
+/** Web Bluetooth scanning (Chrome on Android) or the app's native scanner. */
 export function bleScanSupported() {
-  return typeof bluetooth()?.requestLEScan === 'function';
+  return Platform.OS === 'web'
+    ? typeof bluetooth()?.requestLEScan === 'function'
+    : nativeBleAvailable;
 }
 
 export type KioskBoards = {
@@ -77,6 +81,7 @@ export function useBleScan(
   const samples = useRef<Record<string, number[]>>({});
   const scan = useRef<LEScan | null>(null);
   const listener = useRef<((event: Event) => void) | null>(null);
+  const nativeScan = useRef<NativeScan | null>(null);
   const readingCallback = useRef(onReading);
   readingCallback.current = onReading;
 
@@ -90,22 +95,20 @@ export function useBleScan(
       // Already stopped.
     }
     scan.current = null;
+    nativeScan.current?.stop();
+    nativeScan.current = null;
     setState((current) => (current === 'scanning' ? 'idle' : current));
   }, []);
 
   /** Must run inside a tap. */
   const start = useCallback(async () => {
     const bt = bluetooth();
-    if (!bt?.requestLEScan) {
+    if (Platform.OS === 'web' && !bt?.requestLEScan) {
       setState('unsupported');
       return;
     }
     stop();
-    const onAdvertisement = (event: Event) => {
-      const ad = event as Advertisement;
-      const name = ad.name ?? ad.device?.name;
-      if (typeof ad.rssi !== 'number') return;
-      const rssi = ad.rssi;
+    const onBoard = (name: string | null | undefined, rssi: number) => {
       const anchor = parseAnchorName(name);
       if (anchor) {
         const key = `${anchor.kioskId}/${anchor.letter}`;
@@ -135,7 +138,16 @@ export function useBleScan(
         [parsed.kioskId]: { anchors: current[parsed.kioskId]?.anchors ?? {}, beacon: reading },
       }));
     };
+    const onAdvertisement = (event: Event) => {
+      const ad = event as Advertisement;
+      if (typeof ad.rssi === 'number') onBoard(ad.name ?? ad.device?.name, ad.rssi);
+    };
     try {
+      if (Platform.OS !== 'web' || !bt?.requestLEScan) {
+        nativeScan.current = await startNativeScan(onBoard);
+        setState('scanning');
+        return;
+      }
       scan.current = await bt.requestLEScan({
         filters: [{ namePrefix: BEACON_PREFIX }, { namePrefix: ANCHOR_PREFIX }],
         keepRepeatedDevices: true,

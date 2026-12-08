@@ -1050,5 +1050,6 @@
   "고객은 메뉴를 볼 수 있지만 주문을 보낼 수 없어요.": "Customers can see the menu but can't send orders.",
   "매장에 발급된 비밀 키를 입력해 주세요.": "Enter the secret key issued to the store.",
   "어느 매장으로 갈까요?": "Which cafe are you going to?",
-  "계단이나 엘리베이터로 이동하면 그 층의 보드로 방향을 안내해요.": "Take the stairs or elevator. On that floor, its boards guide you to the kiosk."
+  "계단이나 엘리베이터로 이동하면 그 층의 보드로 방향을 안내해요.": "Take the stairs or elevator. On that floor, its boards guide you to the kiosk.",
+  "블루투스 권한이 거부됐어요. 휴대폰 설정의 갈지도 앱에서 블루투스를 허용한 뒤 다시 시도해 주세요.": "Bluetooth permission was denied. Allow Bluetooth for the Galjido app in your phone settings and try again."
 }

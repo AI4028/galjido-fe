@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, Bluetooth, Compass, Volume2 } from 'lucide-react-native';
 import { useGuidanceNotice } from '@/lib/use-guidance-notice';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -313,7 +313,9 @@ export function KioskFinder({
       )}
       {state === 'denied' && (
         <Text accessibilityRole="alert">
-          블루투스 또는 위치 권한이 거부됐어요. Chrome 설정에서 허용한 뒤 다시 시도해 주세요.
+          {Platform.OS === 'web'
+            ? '블루투스 또는 위치 권한이 거부됐어요. Chrome 설정에서 허용한 뒤 다시 시도해 주세요.'
+            : '블루투스 권한이 거부됐어요. 휴대폰 설정의 갈지도 앱에서 블루투스를 허용한 뒤 다시 시도해 주세요.'}
         </Text>
       )}
       {state === 'failed' && (

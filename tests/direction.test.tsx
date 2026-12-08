@@ -244,8 +244,8 @@ test('walks the route turn by turn: current step, what comes next, and announcem
   expect(mockApp.announce).toHaveBeenCalledWith(
     '앞으로 65m 이동하세요. 다음: 오른쪽으로 도세요. 그 후 35m 이동',
   );
-  // This test device can't read Bluetooth, so it says so instead of a scanner.
-  expect(screen.getByText(/키오스크 블루투스 신호를 읽을 수 없어요/)).toBeTruthy();
+  // The app scans Bluetooth natively, so the kiosk finder is offered.
+  expect(screen.getByText('매장 신호 찾기')).toBeTruthy();
   expect(screen.getByText('매장까지 자세한 길 안내')).toBeTruthy();
   // The header's back button is enough; no second "back to directions" link.
   expect(screen.queryByText('길 안내로 돌아가기')).toBeNull();
