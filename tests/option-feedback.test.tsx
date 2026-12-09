@@ -85,6 +85,13 @@ test('native says only what changed and the new amount', async () => {
   expect(mockAnnounce).not.toHaveBeenCalled();
 });
 
+test('the stepper shows the number and reads it with its counter', async () => {
+  await render(<ItemOptionsSheet store={store} item={item} onClose={jest.fn()} />);
+  await fireEvent.press(screen.getByLabelText('수량 늘리기'));
+  expect(screen.getByText('2')).toBeTruthy();
+  expect(screen.getByLabelText('2개')).toBeTruthy();
+});
+
 test('web reads each change from the sheet live region, the same text again too', async () => {
   Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' });
   await render(<ItemOptionsSheet store={store} item={item} onClose={jest.fn()} />);

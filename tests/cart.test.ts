@@ -1,5 +1,6 @@
 import { translate } from '@/lib/i18n';
 import {
+  addCartItem,
   estimate,
   optionSummary,
   restoreCart,
@@ -70,6 +71,19 @@ test('editing replaces one line and refuses a stale edit instead of adding a dup
   const edited = { ...original, qty: 2 };
   expect(replaceCartItem([original, another], 0, original, edited)).toEqual([edited, another]);
   expect(() => replaceCartItem([another], 0, original, edited)).toThrow('장바구니가 변경');
+});
+
+test('adding the same menu with the same options adds to that line', () => {
+  const iced = { itemId: 'coffee', qty: 1, options: { temp: 'ice', extra: ['shot', 'syrup'] } };
+  const hot = { itemId: 'coffee', qty: 1, options: { temp: 'hot' } };
+  const again = { itemId: 'coffee', qty: 2, options: { extra: ['syrup', 'shot'], temp: 'ice' } };
+  expect(addCartItem([iced, hot], again)).toEqual([{ ...iced, qty: 3 }, hot]);
+  expect(addCartItem([iced], hot)).toEqual([iced, hot]);
+  // An empty multi choice is the same as no choice.
+  const plain = { itemId: 'tea', qty: 1, options: {} };
+  expect(addCartItem([plain], { ...plain, options: { extra: [] } })).toEqual([
+    { ...plain, qty: 2 },
+  ]);
 });
 
 test('removing a line keeps other options for the same menu item and rejects a stale target', () => {

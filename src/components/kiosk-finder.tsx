@@ -1,4 +1,4 @@
-import { ArrowUp, Bluetooth, Compass, Volume2 } from 'lucide-react-native';
+import { ArrowDown, ArrowUp, Bluetooth, Compass, Volume2 } from 'lucide-react-native';
 import { useGuidanceNotice } from '@/lib/use-guidance-notice';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -21,10 +21,20 @@ import {
   type BoardLayout,
   type Position,
 } from '@/lib/ble-position';
+import type { KioskInfo } from '@/lib/api';
+import {
+  NO_FLOOR,
+  floorLabel,
+  floorLoudness,
+  floorMove,
+  nextFloor,
+  type FloorState,
+} from '@/lib/ble-floor';
 import { clockPosition, relativeDeg, sideLabel } from '@/lib/direction';
 import { useBleScan } from '@/lib/use-ble-scan';
 import type { HeadingStatus } from '@/lib/use-heading';
 import { cn } from '@/lib/utils';
+import { useTranslation } from '@/lib/i18n';
 import { useApp } from '@/providers/app-provider';
 
 // "약 3m" → "약 3m예요.", "10m 이상" → "10m 이상이에요."
@@ -45,6 +55,11 @@ type Props = {
   allowCompass: () => Promise<void>;
   /** Told whether a live kiosk signal is being heard, so the screen can lead with it. */
   onBeacon?: (heard: boolean) => void;
+  /** The cafe to guide to (e.g. from the direction screen). Without it, the customer picks one. */
+  targetStoreId?: string | null;
+  /** That cafe's floor, if already known from the store details. */
+  targetFloor?: number | null;
+  targetName?: string | null;
 };
 
 /**
@@ -55,48 +70,113 @@ type Props = {
  * with the compass (or the walking direction without one).
  * Web: Android Chrome with the experimental Web Platform features flag.
  */
-export function KioskFinder({ heading, compassStatus, allowCompass, onBeacon }: Props) {
+export function KioskFinder({
+  heading,
+  compassStatus,
+  allowCompass,
+  onBeacon,
+  targetStoreId,
+  targetFloor,
+  targetName,
+}: Props) {
   const app = useApp();
-  const history = useRef<{ at: number; rssi: number }[]>([]);
+  const { language } = useTranslation();
+  const history = useRef<Record<string, { at: number; rssi: number }[]>>({});
   const lastFix = useRef(0);
   const smoothed = useRef<Position | null>(null);
   const trail = useRef<(Position & { at: number })[]>([]);
-  const [layout, setLayout] = useState<BoardLayout | null | undefined>(undefined);
-  const [layoutFor, setLayoutFor] = useState<string | null>(null);
+  // Store, floor and board layout per kiosk heard; null when it couldn't be loaded.
+  const [infos, setInfos] = useState<Record<string, KioskInfo | null>>({});
+  const asked = useRef(new Set<string>());
+  const floorState = useRef<FloorState>(NO_FLOOR);
+  const [currentFloor, setCurrentFloor] = useState<number | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const [position, setPosition] = useState<Position | null>(null);
   const [now, setNow] = useState(Date.now());
   const lastSpoken = useRef('');
   const { focused, say } = useGuidanceNotice();
 
-  const onReading = useCallback((rssi: number) => {
+  const onReading = useCallback((rssi: number, id: string) => {
     const at = Date.now();
-    history.current = [...history.current.filter((h) => at - h.at < HISTORY_MS), { at, rssi }];
+    const list = history.current[id] ?? [];
+    history.current[id] = [...list.filter((h) => at - h.at < HISTORY_MS), { at, rssi }];
   }, []);
-  const { state, beacon, anchors, start, stop } = useBleScan(onReading);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(timer);
   }, []);
 
-  // The board layout staff saved for the kiosk we hear.
-  const kioskId = beacon?.kioskId ?? null;
+  // Cafes heard nearby (two cafes in one building each have their own boards).
+  const [heardKiosks, setHeardKiosks] = useState<string[]>([]);
+  const cafes = new Map<string, { storeId: string; name: string; floor: number | null }>();
+  for (const id of heardKiosks) {
+    const info = infos[id];
+    if (!info || cafes.has(info.storeId)) continue;
+    const name = (language === 'en' && info.storeNameEn) || info.storeName || info.storeId;
+    cafes.set(info.storeId, { storeId: info.storeId, name, floor: info.floor ?? null });
+  }
+  const current = app.store?.storeId;
+  const goalStore =
+    targetStoreId ?? picked ?? (current && cafes.has(current) ? current : null) ?? null;
+  // The kiosk to guide to: the goal cafe's, or the loudest one while none is chosen.
+  const goalKiosk =
+    heardKiosks.find((id) => goalStore != null && infos[id]?.storeId === goalStore) ??
+    (goalStore == null ? (heardKiosks[0] ?? null) : null);
+  // A chosen cafe that isn't heard (e.g. another floor) has no boards to follow:
+  // '' keeps the scan from falling back to the loudest, wrong cafe.
+  const { state, kiosks, beacon, anchors, start, stop } = useBleScan(
+    onReading,
+    goalStore != null && !goalKiosk ? '' : goalKiosk,
+  );
+
+  // Kiosks heard, loudest first, and their store details.
   useEffect(() => {
-    if (!kioskId || layoutFor === kioskId) return;
-    setLayoutFor(kioskId);
-    setLayout(undefined);
-    void app.api
-      .kioskInfo(kioskId)
-      .then((info) => setLayout(info.boards ?? null))
-      .catch(() => setLayout(null));
-  }, [kioskId, layoutFor, app.api]);
+    const ids = Object.entries(kiosks)
+      .filter(([, b]) => b.beacon || b.anchors.B || b.anchors.C)
+      .sort(([, a], [, b]) => (b.beacon?.rssi ?? -200) - (a.beacon?.rssi ?? -200))
+      .map(([id]) => id);
+    setHeardKiosks((current) => (current.join() === ids.join() ? current : ids));
+    for (const id of ids) {
+      if (asked.current.has(id)) continue;
+      asked.current.add(id);
+      void app.api
+        .kioskInfo(id)
+        .then((info) => setInfos((current) => ({ ...current, [id]: info })))
+        .catch(() => setInfos((current) => ({ ...current, [id]: null })));
+    }
+  }, [kiosks, app.api]);
+
+  // Which floor we're on: the floor of the loudest cafe, changed only on a clear lead.
+  useEffect(() => {
+    if (state !== 'scanning') return;
+    const loudness = floorLoudness(kiosks, (id) => infos[id]?.floor, now);
+    floorState.current = nextFloor(floorState.current, loudness, now);
+    setCurrentFloor(floorState.current.floor);
+  }, [state, now, kiosks, infos]);
+
+  const goalInfo = goalKiosk ? infos[goalKiosk] : undefined;
+  const goalFloor =
+    targetFloor ?? goalInfo?.floor ?? (goalStore ? cafes.get(goalStore)?.floor : null) ?? null;
+  const goalName =
+    targetName ?? (goalStore ? cafes.get(goalStore)?.name : null) ?? app.store?.name ?? null;
+  const move =
+    currentFloor != null && goalFloor != null ? floorMove(currentFloor, goalFloor) : null;
+
+  const layout: BoardLayout | null | undefined = !goalKiosk
+    ? undefined
+    : goalInfo === undefined
+      ? undefined
+      : (goalInfo?.boards ?? null);
   const setup = setupFromLayout(layout);
 
   // The phone's position from all three signals, about once a second.
   useEffect(() => {
     if (state !== 'scanning' || now - lastFix.current < FIX_EVERY_MS) return;
     lastFix.current = now;
-    const recent = history.current.filter((h) => now - h.at < 1500).map((h) => h.rssi);
+    const recent = (goalKiosk ? (history.current[goalKiosk] ?? []) : [])
+      .filter((h) => now - h.at < 1500)
+      .map((h) => h.rssi);
     const kioskRssi = smoothRssi(recent, recent.length);
     const fresh = (at?: number) => at != null && now - at < BOARD_FRESH_MS;
     if (
@@ -130,10 +210,10 @@ export function KioskFinder({ heading, compassStatus, allowCompass, onBeacon }: 
     ];
     setPosition(smoothed.current);
     // `setup` is derived from `layout` each render; depend on the layout itself.
-  }, [state, now, anchors, layout, heading]);
+  }, [state, now, anchors, layout, heading, goalKiosk]);
 
   const lost = !!beacon && now - beacon.lastSeenAt > LOST_AFTER_MS;
-  const heard = state === 'scanning' && !!beacon && !lost;
+  const heard = state === 'scanning' && (heardKiosks.length > 0 || (!!beacon && !lost));
   useEffect(() => onBeacon?.(heard), [heard, onBeacon]);
 
   const raw = !lost && setup ? position : null;
@@ -182,15 +262,21 @@ export function KioskFinder({ heading, compassStatus, allowCompass, onBeacon }: 
                     ? '화살표: 보드 3개와 걷는 방향으로 찾았어요 (나침반 없음)'
                     : '';
 
-  const sentence = !beacon
-    ? ''
-    : lost
-      ? '키오스크 신호를 잃었어요. 왔던 쪽으로 조금 돌아가 보세요.'
-      : near
-        ? `${beacon.kioskId} 키오스크 바로 앞이에요.`
-        : showArrow
-          ? `키오스크는 ${sideLabel(relative ?? 0)}, ${clockPosition(relative ?? 0)}시 방향, ${withCopula(step?.label ?? '')}`
-          : `${beacon.kioskId} 키오스크 신호를 찾았어요. ${withCopula(step?.label ?? '')}`;
+  const floorSentence =
+    move && currentFloor != null && goalFloor != null
+      ? `지금 ${floorLabel(currentFloor)}이에요. 찾는 매장은 ${floorLabel(goalFloor)}에 있어요. ${floorLabel(goalFloor)}으로 ${move === 'up' ? '올라가' : '내려가'} 주세요.`
+      : '';
+  const sentence = floorSentence
+    ? floorSentence
+    : !beacon
+      ? ''
+      : lost
+        ? '키오스크 신호를 잃었어요. 왔던 쪽으로 조금 돌아가 보세요.'
+        : near
+          ? `${beacon.kioskId} 키오스크 바로 앞이에요.`
+          : showArrow
+            ? `키오스크는 ${sideLabel(relative ?? 0)}, ${clockPosition(relative ?? 0)}시 방향, ${withCopula(step?.label ?? '')}`
+            : `${beacon.kioskId} 키오스크 신호를 찾았어요. ${withCopula(step?.label ?? '')}`;
 
   useEffect(() => {
     if (!focused) {
@@ -242,12 +328,65 @@ export function KioskFinder({ heading, compassStatus, allowCompass, onBeacon }: 
         </Button>
       )}
 
-      {state === 'scanning' && (
+      {state === 'scanning' && !targetStoreId && cafes.size > 1 && (
+        <View className="gap-2" accessibilityRole="radiogroup" aria-label="어느 매장으로 갈까요?">
+          <Text variant="h4" aria-level={2}>
+            어느 매장으로 갈까요?
+          </Text>
+          {[...cafes.values()].map((cafe) => {
+            const chosen = cafe.storeId === (goalStore ?? (goalKiosk && infos[goalKiosk]?.storeId));
+            return (
+              <Button
+                key={cafe.storeId}
+                variant={chosen ? 'default' : 'outline'}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: chosen }}
+                onPress={() => setPicked(cafe.storeId)}
+                className="justify-between"
+              >
+                <Text translate={false}>{cafe.name}</Text>
+                {cafe.floor != null && <Text>{floorLabel(cafe.floor)}</Text>}
+              </Button>
+            );
+          })}
+        </View>
+      )}
+
+      {state === 'scanning' && currentFloor != null && (
+        <Text testID="kiosk-floor" className="text-center text-lg font-bold">
+          {`지금 ${floorLabel(currentFloor)}에 있어요`}
+        </Text>
+      )}
+
+      {state === 'scanning' && move && goalFloor != null && (
+        <View
+          testID="floor-tile"
+          className="items-center gap-3 rounded-3xl bg-secondary p-6"
+          accessible
+          accessibilityRole="alert"
+          accessibilityLabel={floorSentence}
+        >
+          <Icon as={move === 'up' ? ArrowUp : ArrowDown} size={96} className="text-primary" />
+          <Text className="text-center text-3xl font-extrabold">
+            {`${floorLabel(goalFloor)}으로 ${move === 'up' ? '올라가세요' : '내려가세요'}`}
+          </Text>
+          <Text translate={false} className="text-center">
+            {goalName ?? '매장'}
+          </Text>
+          <Text className="text-center">
+            계단이나 엘리베이터로 이동하면 그 층의 보드로 방향을 안내해요.
+          </Text>
+        </View>
+      )}
+
+      {state === 'scanning' && !move && (
         <View className="items-center gap-3 rounded-3xl bg-card p-6">
           {!beacon && <Text>매장 신호를 찾는 중이에요. 매장 쪽으로 가까이 가 보세요.</Text>}
           {beacon && (
             <>
-              <Text variant="h3" aria-level={2}>{`${beacon.kioskId} 키오스크`}</Text>
+              <Text variant="h3" aria-level={2} translate={false}>
+                {goalName ? `${goalName} · ${beacon.kioskId}` : `${beacon.kioskId} 키오스크`}
+              </Text>
               <View
                 testID="kiosk-tile"
                 className={cn(

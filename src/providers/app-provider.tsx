@@ -57,8 +57,12 @@ function checkoutRejected(error: unknown): boolean {
   );
 }
 
-// Focused results are read at the control that receives focus after a dialog closes.
-type FeedbackMessage = string | { focusedMessage: string };
+/**
+ * A string shows in the notice banner. Focused results are read at the control that
+ * receives focus after a dialog closes. Spoken results are for screen readers only,
+ * when the change is already visible on screen.
+ */
+type FeedbackMessage = string | { focusedMessage: string } | { spokenMessage: string };
 
 type Settings = {
   language?: Language;
@@ -126,7 +130,14 @@ function useAppState(path: string) {
   const currentFeedback =
     feedback?.scope === noticeScope ? feedback.message : '';
   const notice = typeof currentFeedback === 'string' ? currentFeedback : '';
-  const focusedNotice = typeof currentFeedback === 'object' ? currentFeedback.focusedMessage : '';
+  const focusedNotice =
+    typeof currentFeedback === 'object' && 'focusedMessage' in currentFeedback
+      ? currentFeedback.focusedMessage
+      : '';
+  const spokenNotice =
+    typeof currentFeedback === 'object' && 'spokenMessage' in currentFeedback
+      ? currentFeedback.spokenMessage
+      : '';
   const [pendingSubmission, setPendingSubmission] = useState<string | null>(null);
   const pendingRef = useRef<string | null>(null);
   const [helpState, setHelpState] = useState<'idle' | 'sent' | 'acknowledged'>('idle');
@@ -229,11 +240,14 @@ function useAppState(path: string) {
     (result: FeedbackMessage, scope = noticeScope, always = false) => {
       if (scope !== activeScope.current) return;
       setFeedback({ message: result, scope });
-      const atFocus = typeof result !== 'string';
-      const message = translate(
-        atFocus ? result.focusedMessage : result,
-        settings.language ?? 'ko',
-      );
+      const atFocus = typeof result === 'object' && 'focusedMessage' in result;
+      const text =
+        typeof result === 'string'
+          ? result
+          : 'focusedMessage' in result
+            ? result.focusedMessage
+            : result.spokenMessage;
+      const message = translate(text, settings.language ?? 'ko');
       if (!atFocus && Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(message);
       if (always) speak(message);
     },
@@ -796,6 +810,7 @@ function useAppState(path: string) {
     busy: busy || restoring,
     notice,
     focusedNotice,
+    spokenNotice,
     announce,
     readAloud,
     /** Clear the notice banner if it still shows `message` (e.g. when a screen is left). */
@@ -806,6 +821,7 @@ function useAppState(path: string) {
     repeat: () =>
       announce(
         focusedNotice ||
+          spokenNotice ||
           notice ||
           '갈지도에 오신 것을 환영합니다. 매장을 선택하고 메뉴를 살펴보세요.',
         feedback?.scope === noticeScope ? noticeScope : undefined,

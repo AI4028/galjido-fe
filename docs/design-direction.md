@@ -19,6 +19,7 @@ logos, proprietary fonts, or copied screens.
 - Reserve the solid primary fill for the main action or active filter.
 - Use quiet separators, 16–24 point corners, and deliberate space between groups.
 - Use 26 point page titles, 17 point section headings and 14 point supporting text.
+- Supporting text uses `#574F48`: at least 7:1 on the page background and cards.
 - Keep system font scaling and the app’s large-text settings up to 2×. Never truncate
   essential store names, prices, or action labels to make a layout fit.
 - Keep high contrast token-driven, Korean accessibility labels, keyboard focus

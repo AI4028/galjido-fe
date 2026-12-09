@@ -83,9 +83,14 @@ export function QuantityStepper({
         onPress={() => onChange(qty - 1)}
         icon={Minus}
       />
-      <Text className={cn('text-xl font-extrabold', compact && 'min-w-8 text-center')}>
-        {`${qty}개`}
-      </Text>
+      <SpokenGroup label={t(`${qty}개`)}>
+        <Text
+          translate={false}
+          className={cn('text-xl font-extrabold', compact && 'min-w-8 text-center')}
+        >
+          {qty}
+        </Text>
+      </SpokenGroup>
       <QuantityButton
         label={label('수량 늘리기')}
         disabled={disabled || qty >= 10}

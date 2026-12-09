@@ -1048,5 +1048,7 @@
   "휴대폰 주문": "Phone orders",
   "휴대폰 주문을 받고 있어요. 고객은 코드 없이 메뉴에서 바로 주문하고, 주문은 이 화면에 나타나요.": "Taking phone orders. Customers order straight from the menu without a code, and orders appear on this screen.",
   "고객은 메뉴를 볼 수 있지만 주문을 보낼 수 없어요.": "Customers can see the menu but can't send orders.",
-  "매장에 발급된 비밀 키를 입력해 주세요.": "Enter the secret key issued to the store."
+  "매장에 발급된 비밀 키를 입력해 주세요.": "Enter the secret key issued to the store.",
+  "어느 매장으로 갈까요?": "Which cafe are you going to?",
+  "계단이나 엘리베이터로 이동하면 그 층의 보드로 방향을 안내해요.": "Take the stairs or elevator. On that floor, its boards guide you to the kiosk."
 }

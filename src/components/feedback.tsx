@@ -95,7 +95,7 @@ export function SubmissionRecovery() {
   if (!app.pendingSubmission) return null;
   return (
     <Card>
-      <CardContent className="gap-3 pt-6">
+      <CardContent className="gap-3">
         <Text variant="h3" aria-level={2}>
           주문 전송 결과를 확인해 주세요
         </Text>

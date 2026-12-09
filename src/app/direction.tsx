@@ -378,6 +378,9 @@ export default function Direction() {
             compassStatus={compassStatus}
             allowCompass={allowCompass}
             onBeacon={setBleHeard}
+            targetStoreId={storeId}
+            targetFloor={store?.accessibility?.floor ?? null}
+            targetName={store?.name ?? null}
           />
         ) : (
           <Text variant="muted">

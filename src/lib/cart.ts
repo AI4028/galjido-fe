@@ -72,6 +72,22 @@ export function restoreCart(lines: PricedLine[], menu: MenuItem[]): CartItem[] {
   });
 }
 
+/** Adds to the quantity of a line with the same item and options, else appends it. */
+export function addCartItem(items: CartItem[], added: CartItem) {
+  const key = lineKey(added);
+  const index = items.findIndex((item) => lineKey(item) === key);
+  if (index < 0) return [...items, added];
+  return items.map((item, i) => (i === index ? { ...item, qty: item.qty + added.qty } : item));
+}
+
+function lineKey({ itemId, options }: CartItem) {
+  const picked = Object.entries(options)
+    .map(([id, raw]) => [id, Array.isArray(raw) ? [...raw].sort() : [raw]] as const)
+    .filter(([, ids]) => ids.length)
+    .sort(([a], [b]) => a.localeCompare(b));
+  return JSON.stringify([itemId, picked]);
+}
+
 // Fail closed if another edit removed or reordered the line while its editor was open.
 export function replaceCartItem(
   items: CartItem[],

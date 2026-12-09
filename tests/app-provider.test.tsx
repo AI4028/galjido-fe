@@ -323,6 +323,22 @@ test('a focused removal result is available to repeat without a second automatic
   }
 });
 
+test('a spoken cart result goes to the screen reader without a notice banner', async () => {
+  const { result } = await mount();
+  await act(() => result.current.connect('GK01', 'ABCDEFGH'));
+  route = () => ({ data: { lines: [], total: 0, summary: '' } });
+  const speech = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockClear();
+  try {
+    const message = '커피, 2개. 합계 5,000원';
+    await act(() => result.current.updateCart([], 'cafe', () => ({ spokenMessage: message })));
+    expect(result.current.spokenNotice).toBe(message);
+    expect(result.current.notice).toBe('');
+    expect(speech).toHaveBeenCalledWith(message);
+  } finally {
+    speech.mockRestore();
+  }
+});
+
 test('changing language clears cart feedback even when a cart update finishes later', async () => {
   const { result } = await mount();
   await act(() => result.current.connect('GK01', 'ABCDEFGH'));

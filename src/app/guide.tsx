@@ -165,7 +165,7 @@ export default function Guide() {
                 <View className="gap-4">
                   <StoreAccessibility key={store.storeId} store={store} />
                   <Card>
-                    <CardContent className="gap-3 pt-6">
+                    <CardContent className="gap-3">
                       <Text variant="h3" aria-level={2}>
                         매장에 등록된 실내 이동 안내
                       </Text>
@@ -203,7 +203,7 @@ export default function Guide() {
         </>
       ) : !loading && !error ? (
         <Card className="rounded-3xl">
-          <CardContent className="gap-3 pt-6">
+          <CardContent className="gap-3">
             <Text variant="h3" aria-level={2}>
               매장을 먼저 선택해 주세요
             </Text>

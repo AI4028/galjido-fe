@@ -378,9 +378,11 @@ test('a route settling after blur cannot overwrite the new visit', async () => {
 });
 
 test('kiosk signal guidance stays in the banner until blur and returns on focus', async () => {
+  const beacon = { kioskId: 'GK01', token: '1234', rssi: -35, lastSeenAt: Date.now() };
   const scanner = jest.spyOn(scan, 'useBleScan').mockReturnValue({
     state: 'scanning',
-    beacon: { kioskId: 'GK01', token: '1234', rssi: -35, lastSeenAt: Date.now() },
+    kiosks: { GK01: { beacon, anchors: {} } },
+    beacon,
     anchors: {},
     start: jest.fn(),
     stop: jest.fn(),
